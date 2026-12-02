@@ -2,17 +2,17 @@ const NOTION_API = "https://api.notion.com/v1";
 const NOTION_VERSION = "2022-06-28";
 
 const TOTAL_DAYS = 4200;
-const DAYS_PER_PHASE = 168;
+const TOTAL_WEEKS = 600;
+const TOTAL_MONTHS = 140;
 const TOTAL_PHASES = 25;
-const DAYS_PER_LEVEL = 840;
 const TOTAL_LEVELS = 5;
 
 const LEVELS = [
-  { num: 1, name: "Beginner", start: 1, end: 840 },
-  { num: 2, name: "Intermediate", start: 841, end: 1680 },
-  { num: 3, name: "Advanced", start: 1681, end: 2520 },
-  { num: 4, name: "Professional", start: 2521, end: 3360 },
-  { num: 5, name: "Top 1 Mastery", start: 3361, end: 4200 }
+  { num: 1, name: "Beginner" },
+  { num: 2, name: "Intermediate" },
+  { num: 3, name: "Advanced" },
+  { num: 4, name: "Professional" },
+  { num: 5, name: "Top 1 Mastery" }
 ];
 
 async function notionFetch(path, token, options = {}) {
@@ -32,6 +32,36 @@ async function notionFetch(path, token, options = {}) {
   return res.json();
 }
 
+async function notionSearchAll(token) {
+  const all = [];
+  let cursor = undefined;
+  let hasMore = true;
+  while (hasMore) {
+    const body = { page_size: 100 };
+    if (cursor) body.start_cursor = cursor;
+    const res = await notionFetch("/search", token, { method: "POST", body });
+    all.push(...(res.results || []));
+    hasMore = Boolean(res.has_more && res.next_cursor);
+    cursor = res.next_cursor;
+  }
+  return all;
+}
+
+async function queryDatabaseAll(dbId, token) {
+  const all = [];
+  let cursor = undefined;
+  let hasMore = true;
+  while (hasMore) {
+    const body = { page_size: 100 };
+    if (cursor) body.start_cursor = cursor;
+    const res = await notionFetch(`/databases/${dbId}/query`, token, { method: "POST", body });
+    all.push(...(res.results || []));
+    hasMore = Boolean(res.has_more && res.next_cursor);
+    cursor = res.next_cursor;
+  }
+  return all;
+}
+
 function extractTitle(page) {
   const props = page.properties || {};
   for (const key of Object.keys(props)) {
@@ -43,22 +73,8 @@ function extractTitle(page) {
   return "Untitled";
 }
 
-function extractStatus(page) {
-  const props = page.properties || {};
-  for (const key of Object.keys(props)) {
-    const p = props[key];
-    if (!p) continue;
-    if (p.type === "status" && p.status) return p.status.name;
-    if (p.type === "select" && p.select) return p.select.name;
-    if (p.type === "checkbox" && /done/i.test(key)) {
-      return p.checkbox ? "Done" : "Pending";
-    }
-  }
-  return "Active";
-}
-
-function extractWeekNumber(title) {
-  const m = String(title).match(/week\s*0*(\d+)/i);
+function extractNum(title, regex) {
+  const m = String(title).match(regex);
   return m ? parseInt(m[1], 10) : null;
 }
 
@@ -69,77 +85,63 @@ function extractDayCheckboxes(page) {
     const p = props[key];
     if (!p || p.type !== "checkbox") continue;
     const m = key.match(/^Day\s*([1-7])\b/i);
-    if (m) {
-      days[parseInt(m[1], 10) - 1] = Boolean(p.checkbox);
-    }
+    if (m) days[parseInt(m[1], 10) - 1] = Boolean(p.checkbox);
   }
   return days;
 }
 
-function buildTelemetryPayload({ connected, reason, doneDays, streak, activeWeek, activeLevelOverride, activePhaseOverride, feed }) {
+function extractDoneCheckbox(page) {
+  const props = page.properties || {};
+  for (const key of Object.keys(props)) {
+    const p = props[key];
+    if (p && p.type === "checkbox" && /done/i.test(key)) {
+      return Boolean(p.checkbox);
+    }
+  }
+  return null;
+}
+
+function buildTierLifecycle(completedCount, totalCount, prefix, padLen) {
+  const completed = Math.max(0, Math.min(totalCount, completedCount));
+  const activeNum = completed < totalCount ? completed + 1 : null;
+  const upcomingNum = activeNum && activeNum < totalCount ? activeNum + 1 : null;
+  const lockedCount = upcomingNum ? totalCount - upcomingNum : 0;
+
+  const fmt = (n) => (padLen ? String(n).padStart(padLen, "0") : String(n));
+
+  return {
+    total: totalCount,
+    completed,
+    active: activeNum ? `${prefix} ${fmt(activeNum)}` : "Complete",
+    activeNum,
+    upcoming: upcomingNum ? `${prefix} ${fmt(upcomingNum)}` : "None",
+    upcomingNum,
+    lockedCount,
+    lockedRange: lockedCount > 0 ? `${prefix} ${fmt(upcomingNum + 1)}–${fmt(totalCount)}` : "None"
+  };
+}
+
+function buildPayload({ connected, reason, doneDays, streak, feed }) {
   const clampedDone = Math.max(0, Math.min(TOTAL_DAYS, doneDays));
-  const leftDays = TOTAL_DAYS - clampedDone;
   const pct = (clampedDone / TOTAL_DAYS) * 100;
 
-  const nextDay = Math.min(TOTAL_DAYS, clampedDone + 1);
-  const activeLevelNum = activeLevelOverride || Math.min(TOTAL_LEVELS, Math.floor((nextDay - 1) / DAYS_PER_LEVEL) + 1);
-  const activeLevel = LEVELS[activeLevelNum - 1];
-  const activePhaseNum = activePhaseOverride || Math.min(TOTAL_PHASES, Math.floor((nextDay - 1) / DAYS_PER_PHASE) + 1);
+  const days = buildTierLifecycle(clampedDone, TOTAL_DAYS, "Day", 0);
+  const weeks = buildTierLifecycle(Math.floor(clampedDone / 7), TOTAL_WEEKS, "Week", 3);
+  const months = buildTierLifecycle(Math.floor(clampedDone / 30), TOTAL_MONTHS, "Month", 2);
+  const phases = buildTierLifecycle(Math.floor(clampedDone / 168), TOTAL_PHASES, "Phase", 2);
+  const levels = buildTierLifecycle(Math.floor(clampedDone / 840), TOTAL_LEVELS, "Level", 0);
 
-  const fullLevelsDone = Math.floor(clampedDone / DAYS_PER_LEVEL);
-  const fullPhasesDone = Math.floor(clampedDone / DAYS_PER_PHASE);
-  const phaseStartDay = (activePhaseNum - 1) * DAYS_PER_PHASE + 1;
-  const daysInPhaseDone = Math.max(0, Math.min(DAYS_PER_PHASE, clampedDone - (phaseStartDay - 1)));
-  const phasePct = (daysInPhaseDone / DAYS_PER_PHASE) * 100;
-
-  const levelStartDay = (activeLevelNum - 1) * DAYS_PER_LEVEL + 1;
-  const daysInLevelDone = Math.max(0, Math.min(DAYS_PER_LEVEL, clampedDone - (levelStartDay - 1)));
-
-  const nextPhaseStartDay = activePhaseNum < TOTAL_PHASES ? activePhaseNum * DAYS_PER_PHASE + 1 : null;
-  const daysToNextPhase = nextPhaseStartDay ? Math.max(0, nextPhaseStartDay - 1 - clampedDone) : 0;
-
-  const nextLevel = activeLevelNum < TOTAL_LEVELS ? LEVELS[activeLevelNum] : null;
-  const daysToNextLevel = nextLevel ? Math.max(0, nextLevel.start - 1 - clampedDone) : 0;
+  const activeLevelObj = LEVELS[(levels.activeNum || TOTAL_LEVELS) - 1];
 
   return {
     connected,
     reason: reason || null,
-    nextDay,
-    metrics: {
-      doneDays: clampedDone,
-      leftDays,
-      pct: Number(pct.toFixed(2)),
-      streak: streak ?? clampedDone,
-      weeksDone: Number((clampedDone / 7).toFixed(2)),
-      weeksLeft: Number((leftDays / 7).toFixed(2)),
-      monthsDone: Number((clampedDone / 30).toFixed(2)),
-      monthsLeft: Number((leftDays / 30).toFixed(2)),
-      fullPhasesDone,
-      totalPhases: TOTAL_PHASES,
-      fullLevelsDone,
-      totalLevels: TOTAL_LEVELS
-    },
-    active: {
-      day: nextDay,
-      activeWeek: activeWeek || `Week ${String(Math.ceil(nextDay / 7)).padStart(3, "0")}`,
-      levelNum: activeLevel.num,
-      levelName: activeLevel.name,
-      daysInLevelDone,
-      daysPerLevel: DAYS_PER_LEVEL,
-      phaseNum: activePhaseNum,
-      daysInPhaseDone,
-      daysPerPhase: DAYS_PER_PHASE,
-      phasePct: Number(phasePct.toFixed(1))
-    },
-    next: {
-      phaseNum: activePhaseNum < TOTAL_PHASES ? activePhaseNum + 1 : null,
-      phaseStartDay: nextPhaseStartDay,
-      daysToNextPhase,
-      levelNum: nextLevel ? nextLevel.num : null,
-      levelName: nextLevel ? nextLevel.name : null,
-      levelStartDay: nextLevel ? nextLevel.start : null,
-      daysToNextLevel
-    },
+    doneDays: clampedDone,
+    totalDays: TOTAL_DAYS,
+    pct: Number(pct.toFixed(2)),
+    streak: streak ?? clampedDone,
+    activeCoordinates: `${levels.active} (${activeLevelObj.name}) • ${phases.active} • ${months.active} • ${weeks.active}`,
+    tiers: { days, weeks, months, phases, levels },
     feed: feed || []
   };
 }
@@ -150,7 +152,7 @@ module.exports = async function handler(req, res) {
   const token = process.env.NOTION_TOKEN;
   if (!token) {
     return res.status(400).json({
-      ...buildTelemetryPayload({
+      ...buildPayload({
         connected: false,
         reason: "Awaiting NOTION_TOKEN environment variable",
         doneDays: 0,
@@ -162,18 +164,12 @@ module.exports = async function handler(req, res) {
   }
 
   try {
-    const searchRes = await notionFetch("/search", token, {
-      method: "POST",
-      body: { page_size: 100 }
-    });
-
-    const results = searchRes.results || [];
+    const results = await notionSearchAll(token);
     const databases = results.filter((r) => r.object === "database");
-    const pages = results.filter((r) => r.object === "page");
 
-    if (pages.length === 0 && databases.length === 0) {
+    if (databases.length === 0 && results.length === 0) {
       return res.status(200).json(
-        buildTelemetryPayload({
+        buildPayload({
           connected: false,
           reason: "No pages or databases shared with this Notion integration",
           doneDays: 0,
@@ -183,93 +179,118 @@ module.exports = async function handler(req, res) {
       );
     }
 
-    const dbQueries = await Promise.all(
-      databases.slice(0, 10).map((db) =>
-        notionFetch(`/databases/${db.id}/query`, token, {
-          method: "POST",
-          body: { page_size: 100 }
-        }).catch(() => ({ results: [] }))
-      )
+    const dbRowsArrays = await Promise.all(
+      databases.map((db) => queryDatabaseAll(db.id, token).catch(() => []))
     );
 
-    const allRows = [];
-    for (const q of dbQueries) {
-      for (const row of q.results || []) {
-        allRows.push(row);
-      }
-    }
-
     const weeklyRows = [];
-    const feedItems = [];
-    let activeWeek = null;
-    let activeLevelOverride = null;
-    let activePhaseOverride = null;
+    const feedCandidates = [];
 
-    for (const row of allRows) {
-      const title = extractTitle(row);
-      const status = extractStatus(row);
-      const dayBoxes = extractDayCheckboxes(row);
-      const hasDayBoxes = dayBoxes.some((v) => v !== null);
-      const weekNum = extractWeekNumber(title);
+    for (const rows of dbRowsArrays) {
+      for (const row of rows) {
+        const title = extractTitle(row);
+        const dayBoxes = extractDayCheckboxes(row);
+        const hasDayBoxes = dayBoxes.some((v) => v !== null);
+        const weekNum = extractNum(title, /week\s*0*(\d+)/i);
 
-      if (hasDayBoxes) {
-        weeklyRows.push({
-          weekNum: weekNum ?? 9999,
+        if (hasDayBoxes && weekNum) {
+          weeklyRows.push({
+            weekNum,
+            title,
+            dayBoxes,
+            doneBox: extractDoneCheckbox(row),
+            updatedAt: row.last_edited_time
+          });
+        }
+
+        feedCandidates.push({
+          id: row.id,
           title,
-          status,
-          dayBoxes
+          doneBox: extractDoneCheckbox(row),
+          weekNum,
+          monthNum: extractNum(title, /month\s*0*(\d+)/i),
+          phaseNum: extractNum(title, /phase\s*0*(\d+)/i),
+          levelNum: extractNum(title, /level\s*0*(\d+)/i),
+          updatedAt: row.last_edited_time
         });
       }
-
-      if (/active|in\s*progress/i.test(status)) {
-        if (weekNum && !activeWeek) activeWeek = title;
-        const lm = title.match(/level\s*(\d)/i);
-        if (lm && !activeLevelOverride) activeLevelOverride = parseInt(lm[1], 10);
-        const pm = title.match(/phase\s*(\d+)/i);
-        if (pm && !activePhaseOverride) activePhaseOverride = parseInt(pm[1], 10);
-      }
-
-      feedItems.push({
-        id: row.id,
-        title,
-        status,
-        updatedAt: row.last_edited_time
-      });
     }
 
     weeklyRows.sort((a, b) => a.weekNum - b.weekNum);
 
-    let doneDays = 0;
-    let streak = 0;
-    let streakBroken = false;
+    const globalDays = new Array(TOTAL_DAYS).fill(false);
+    let maxGlobalDay = 0;
 
     for (const w of weeklyRows) {
-      for (const checked of w.dayBoxes) {
-        if (checked === true) {
-          doneDays++;
-          if (!streakBroken) streak++;
-        } else if (checked === false) {
-          streakBroken = true;
+      for (let d = 0; d < 7; d++) {
+        if (w.dayBoxes[d] === true) {
+          const gDay = (w.weekNum - 1) * 7 + (d + 1);
+          if (gDay >= 1 && gDay <= TOTAL_DAYS) {
+            globalDays[gDay - 1] = true;
+            if (gDay > maxGlobalDay) maxGlobalDay = gDay;
+          }
         }
       }
     }
 
-    feedItems.sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
+    let doneDays = 0;
+    let streak = 0;
+    let streakBroken = false;
+    for (let i = 0; i < TOTAL_DAYS; i++) {
+      if (globalDays[i]) {
+        doneDays++;
+        if (!streakBroken) streak++;
+      } else if (i < maxGlobalDay) {
+        streakBroken = true;
+      }
+    }
 
-    return res.status(200).json(
-      buildTelemetryPayload({
-        connected: true,
-        doneDays,
-        streak,
-        activeWeek,
-        activeLevelOverride,
-        activePhaseOverride,
-        feed: feedItems.slice(0, 6)
-      })
-    );
+    const payload = buildPayload({
+      connected: true,
+      doneDays,
+      streak,
+      feed: []
+    });
+
+    const classifyStatus = (item) => {
+      if (item.weekNum) {
+        if (item.weekNum < (payload.tiers.weeks.activeNum || 9999)) return "Completed";
+        if (item.weekNum === payload.tiers.weeks.activeNum) return "Active";
+        if (item.weekNum === payload.tiers.weeks.upcomingNum) return "Upcoming";
+        return "Locked";
+      }
+      if (item.monthNum) {
+        if (item.monthNum < (payload.tiers.months.activeNum || 9999)) return "Completed";
+        if (item.monthNum === payload.tiers.months.activeNum) return "Active";
+        if (item.monthNum === payload.tiers.months.upcomingNum) return "Upcoming";
+        return "Locked";
+      }
+      if (item.phaseNum) {
+        if (item.phaseNum < (payload.tiers.phases.activeNum || 9999)) return "Completed";
+        if (item.phaseNum === payload.tiers.phases.activeNum) return "Active";
+        if (item.phaseNum === payload.tiers.phases.upcomingNum) return "Upcoming";
+        return "Locked";
+      }
+      if (item.levelNum) {
+        if (item.levelNum < (payload.tiers.levels.activeNum || 9999)) return "Completed";
+        if (item.levelNum === payload.tiers.levels.activeNum) return "Active";
+        if (item.levelNum === payload.tiers.levels.upcomingNum) return "Upcoming";
+        return "Locked";
+      }
+      return item.doneBox ? "Completed" : "Active";
+    };
+
+    feedCandidates.sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
+    payload.feed = feedCandidates.slice(0, 6).map((item) => ({
+      id: item.id,
+      title: item.title,
+      status: classifyStatus(item)
+    }));
+
+    return res.status(200).json(payload);
   } catch (err) {
     return res.status(500).json({
-      ...buildTelemetryPayload({
+      ...buildPayload({
         connected: false,
         reason: err.message || "Notion sync error",
         doneDays: 0,

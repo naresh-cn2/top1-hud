@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PROJECT TOP 1 — 4,200-Day Control Center</title>
+  <title>PROJECT TOP 1 — Continuous Hierarchy Control Center</title>
   <style>
     :root {
       --bg-outer: #191919;
@@ -16,7 +16,9 @@
       --emerald: #10B981;
       --emerald-dim: rgba(16, 185, 129, 0.14);
       --blue: #3B82F6;
+      --blue-dim: rgba(59, 130, 246, 0.14);
       --amber: #D97706;
+      --amber-dim: rgba(217, 119, 6, 0.14);
       --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
       --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     }
@@ -104,17 +106,9 @@
     /* TOP TELEMETRY HEADER */
     .telemetry-header {
       padding: 18px 20px;
-      display: grid;
-      grid-template-columns: 1fr auto;
-      gap: 20px;
-      align-items: center;
-    }
-
-    .header-left {
       display: flex;
       align-items: center;
-      gap: 18px;
-      min-width: 0;
+      gap: 20px;
     }
 
     .ring-wrap {
@@ -209,7 +203,7 @@
     .master-bar-track {
       height: 5px;
       width: 100%;
-      max-width: 440px;
+      max-width: 520px;
       background: #2B2B2B;
       border-radius: 3px;
       overflow: hidden;
@@ -222,76 +216,8 @@
       transition: width 0.35s ease;
     }
 
-    .btn-primary {
-      appearance: none;
-      background: var(--bg-elevated);
-      border: 1px solid var(--border-strong);
-      color: var(--text-primary);
-      font-family: var(--font-sans);
-      font-size: 0.82rem;
-      font-weight: 600;
-      padding: 10px 16px;
-      border-radius: 6px;
-      cursor: pointer;
-    }
-
-    .btn-primary:hover:not(:disabled) {
-      background: #2E2E2E;
-      border-color: var(--blue);
-    }
-
-    .btn-primary:disabled {
-      opacity: 0.5;
-      cursor: not-allowed;
-    }
-
-    /* 5-METRIC PRECISION STRIP */
-    .metrics-strip {
-      display: grid;
-      grid-template-columns: repeat(5, minmax(0, 1fr));
-      overflow: hidden;
-    }
-
-    .metric-cell {
-      padding: 14px 16px;
-      border-right: 1px solid var(--border);
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-    }
-
-    .metric-cell:last-child { border-right: none; }
-
-    .metric-label {
-      font-size: 0.68rem;
-      font-weight: 600;
-      letter-spacing: 0.07em;
-      text-transform: uppercase;
-      color: var(--text-muted);
-    }
-
-    .metric-value {
-      font-family: var(--font-mono);
-      font-variant-numeric: tabular-nums;
-      font-size: 1.08rem;
-      font-weight: 700;
-    }
-
-    .metric-sub {
-      font-family: var(--font-mono);
-      font-variant-numeric: tabular-nums;
-      font-size: 0.71rem;
-      color: var(--text-muted);
-    }
-
-    /* 3-COLUMN EXECUTION LEDGER */
-    .ledger-grid {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 12px;
-    }
-
-    .ledger-head {
+    /* 5-TIER CONTINUOUS HIERARCHY MATRIX */
+    .section-head {
       background: var(--bg-elevated);
       border-bottom: 1px solid var(--border);
       padding: 9px 14px;
@@ -303,31 +229,67 @@
       border-radius: 8px 8px 0 0;
     }
 
-    .ledger-body {
-      padding: 12px 14px;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
+    .tier-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.8rem;
     }
 
-    .ledger-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: baseline;
-      gap: 10px;
-      font-size: 0.78rem;
+    .tier-table th, .tier-table td {
+      padding: 11px 14px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
     }
 
-    .ledger-key { color: var(--text-muted); }
+    .tier-table th {
+      font-size: 0.68rem;
+      font-weight: 600;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
 
-    .ledger-val {
+    .tier-table tr:last-child td { border-bottom: none; }
+
+    .mono {
       font-family: var(--font-mono);
       font-variant-numeric: tabular-nums;
-      font-weight: 600;
-      text-align: right;
     }
 
-    .ledger-val.emerald { color: var(--emerald); }
+    .pill {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 4px;
+      display: inline-block;
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+    }
+
+    .pill-completed {
+      color: var(--emerald);
+      border-color: rgba(16, 185, 129, 0.35);
+      background: var(--emerald-dim);
+    }
+
+    .pill-active {
+      color: var(--blue);
+      border-color: rgba(59, 130, 246, 0.4);
+      background: var(--blue-dim);
+    }
+
+    .pill-upcoming {
+      color: var(--amber);
+      border-color: rgba(217, 119, 6, 0.35);
+      background: var(--amber-dim);
+    }
+
+    .pill-locked {
+      color: var(--text-muted);
+    }
 
     /* LIVE WORKSPACE FEED */
     .feed-table {
@@ -352,26 +314,9 @@
 
     .feed-table tr:last-child td { border-bottom: none; }
 
-    .feed-status {
-      font-family: var(--font-mono);
-      font-size: 0.7rem;
-      padding: 2px 6px;
-      border-radius: 4px;
-      background: var(--bg-elevated);
-      border: 1px solid var(--border);
-    }
-
-    .feed-status.done {
-      color: var(--emerald);
-      border-color: rgba(16, 185, 129, 0.35);
-      background: var(--emerald-dim);
-    }
-
-    @media (max-width: 900px) {
-      .telemetry-header { grid-template-columns: 1fr; }
-      .metrics-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .metric-cell { border-bottom: 1px solid var(--border); }
-      .ledger-grid { grid-template-columns: 1fr; }
+    @media (max-width: 760px) {
+      .telemetry-header { flex-direction: column; align-items: flex-start; }
+      .tier-table th:nth-child(5), .tier-table td:nth-child(5) { display: none; }
     }
   </style>
 </head>
@@ -389,137 +334,58 @@
 
     <!-- TOP TELEMETRY HEADER -->
     <section class="card telemetry-header" aria-label="Telemetry Header">
-      <div class="header-left">
-        <div class="ring-wrap">
-          <svg class="ring-svg" viewBox="0 0 80 80" aria-hidden="true">
-            <circle class="ring-bg" cx="40" cy="40" r="34"></circle>
-            <circle id="ringFg" class="ring-fg" cx="40" cy="40" r="34"></circle>
-          </svg>
-          <div id="ringPct" class="ring-label">0.00%</div>
-        </div>
+      <div class="ring-wrap">
+        <svg class="ring-svg" viewBox="0 0 80 80" aria-hidden="true">
+          <circle class="ring-bg" cx="40" cy="40" r="34"></circle>
+          <circle id="ringFg" class="ring-fg" cx="40" cy="40" r="34"></circle>
+        </svg>
+        <div id="ringPct" class="ring-label">0.00%</div>
+      </div>
 
-        <div class="header-meta">
-          <div class="eyebrow-row">
-            <span class="eyebrow">PROJECT TOP 1 — READ-ONLY NOTION CONTROL CENTER</span>
-            <span id="streakBadge" class="badge badge-emerald">STREAK: 0D</span>
-          </div>
-          <div class="day-headline">
-            <span id="dayCount" class="day-count">DAY 0 / 4,200</span>
-            <span id="daySub" class="day-sub">4,200 remaining • Level 1 • Phase 1</span>
-          </div>
-          <div class="master-bar-track">
-            <div id="masterBarFill" class="master-bar-fill"></div>
-          </div>
+      <div class="header-meta">
+        <div class="eyebrow-row">
+          <span class="eyebrow">PROJECT TOP 1 — CONTINUOUS HIERARCHY CONTROL CENTER</span>
+          <span id="streakBadge" class="badge badge-emerald">STREAK: 0D</span>
+        </div>
+        <div class="day-headline">
+          <span id="dayCount" class="day-count">DAY 0 / 4,200</span>
+          <span id="activeCoords" class="day-sub">Level 1 • Phase 01 • Month 01 • Week 001</span>
+        </div>
+        <div class="master-bar-track">
+          <div id="masterBarFill" class="master-bar-fill"></div>
         </div>
       </div>
     </section>
 
-    <!-- 5-METRIC PRECISION STRIP -->
-    <section class="card metrics-strip" aria-label="5-Metric Precision Strip">
-      <div class="metric-cell">
-        <div class="metric-label">DAYS</div>
-        <div id="mDaysVal" class="metric-value">84 / 4,200</div>
-        <div id="mDaysSub" class="metric-sub">4,116 days remaining</div>
-      </div>
-      <div class="metric-cell">
-        <div class="metric-label">WEEKS</div>
-        <div id="mWeeksVal" class="metric-value">12.00 / 600</div>
-        <div id="mWeeksSub" class="metric-sub">588.00 weeks remaining</div>
-      </div>
-      <div class="metric-cell">
-        <div class="metric-label">MONTHS (30D)</div>
-        <div id="mMonthsVal" class="metric-value">2.80 / 140</div>
-        <div id="mMonthsSub" class="metric-sub">137.20 months remaining</div>
-      </div>
-      <div class="metric-cell">
-        <div class="metric-label">PHASES (25)</div>
-        <div id="mPhasesVal" class="metric-value">0 / 25</div>
-        <div id="mPhasesSub" class="metric-sub">Phase 1: 84 / 168 days</div>
-      </div>
-      <div class="metric-cell">
-        <div class="metric-label">LEVELS (5)</div>
-        <div id="mLevelsVal" class="metric-value">0 / 5</div>
-        <div id="mLevelsSub" class="metric-sub">Level 1: 84 / 840 days</div>
-      </div>
+    <!-- 5-TIER CONTINUOUS HIERARCHY MATRIX -->
+    <section class="card" aria-label="5-Tier Continuous Hierarchy Matrix">
+      <div class="section-head">5-TIER CONTINUOUS HIERARCHY & 4-STATE LIFECYCLE</div>
+      <table class="tier-table">
+        <thead>
+          <tr>
+            <th>Tier</th>
+            <th>Completed</th>
+            <th>Active</th>
+            <th>Upcoming</th>
+            <th>Locked</th>
+          </tr>
+        </thead>
+        <tbody id="tierBody">
+          <tr>
+            <td colspan="5" style="color: var(--text-muted);">Loading Notion hierarchy...</td>
+          </tr>
+        </tbody>
+      </table>
     </section>
 
-    <!-- 3-COLUMN EXECUTION LEDGER -->
-    <section class="ledger-grid" aria-label="Execution Ledger">
-      <article class="card">
-        <div class="ledger-head">COMPLETED</div>
-        <div class="ledger-body">
-          <div class="ledger-row">
-            <span class="ledger-key">Verified Days</span>
-            <span id="lDoneDays" class="ledger-val emerald">84</span>
-          </div>
-          <div class="ledger-row">
-            <span class="ledger-key">Weeks / Months</span>
-            <span id="lDoneWM" class="ledger-val">12.00w / 2.80m</span>
-          </div>
-          <div class="ledger-row">
-            <span class="ledger-key">Full Phases / Levels</span>
-            <span id="lDonePL" class="ledger-val">0 / 0</span>
-          </div>
-          <div class="ledger-row">
-            <span class="ledger-key">Total Progress</span>
-            <span id="lTotalPct" class="ledger-val emerald">2.00%</span>
-          </div>
-        </div>
-      </article>
-
-      <article class="card">
-        <div class="ledger-head">CURRENTLY ACTIVE</div>
-        <div class="ledger-body">
-          <div class="ledger-row">
-            <span class="ledger-key">Next Day</span>
-            <span id="lNextDay" class="ledger-val">Day 85</span>
-          </div>
-          <div class="ledger-row">
-            <span class="ledger-key">Active Level</span>
-            <span id="lActiveLevel" class="ledger-val">Level 1 — Beginner</span>
-          </div>
-          <div class="ledger-row">
-            <span class="ledger-key">Active Phase</span>
-            <span id="lActivePhase" class="ledger-val">Phase 1 of 25 • 50.0%</span>
-          </div>
-          <div class="ledger-row">
-            <span class="ledger-key">Active Week</span>
-            <span id="lActiveWeek" class="ledger-val">Week 001</span>
-          </div>
-        </div>
-      </article>
-
-      <article class="card">
-        <div class="ledger-head">WHAT IS NEXT</div>
-        <div class="ledger-body">
-          <div class="ledger-row">
-            <span class="ledger-key">Next Phase</span>
-            <span id="lNextPhase" class="ledger-val">Phase 2 • Starts at Day 169</span>
-          </div>
-          <div class="ledger-row">
-            <span class="ledger-key">Days to Next Phase</span>
-            <span id="lDaysToPhase" class="ledger-val">84 days</span>
-          </div>
-          <div class="ledger-row">
-            <span class="ledger-key">Next Level</span>
-            <span id="lNextLevel" class="ledger-val">Level 2 • Starts at Day 841</span>
-          </div>
-          <div class="ledger-row">
-            <span class="ledger-key">Days to Next Level</span>
-            <span id="lDaysToLevel" class="ledger-val">756 days</span>
-          </div>
-        </div>
-      </article>
-    </section>
-
-    <!-- LIVE SYNCED NOTION PAGES & TASKS LEDGER -->
-    <section class="card" aria-label="Live Synced Notion Pages & Tasks Ledger">
-      <div class="ledger-head">LIVE WORKSPACE FEED (NOTION PAGES & TASKS)</div>
+    <!-- LIVE WORKSPACE FEED -->
+    <section class="card" aria-label="Live Workspace Feed">
+      <div class="section-head">LIVE WORKSPACE FEED (TRACKER PAGES)</div>
       <table class="feed-table">
         <thead>
           <tr>
-            <th>Page / Task</th>
-            <th style="text-align: right;">Status</th>
+            <th>Tracker Page</th>
+            <th style="text-align: right;">Lifecycle State</th>
           </tr>
         </thead>
         <tbody id="feedBody">
@@ -538,18 +404,19 @@
       const ringCircumference = 2 * Math.PI * ringRadius;
       ringFg.style.strokeDasharray = `${ringCircumference} ${ringCircumference}`;
 
-      let latestData = null;
-
       function fmtInt(n) {
         return Number(n).toLocaleString("en-US");
       }
 
-      function renderTelemetry(data) {
-        latestData = data;
-        const m = data.metrics;
-        const a = data.active;
-        const n = data.next;
+      function statusPillClass(status) {
+        const s = String(status).toLowerCase();
+        if (s === "completed") return "pill-completed";
+        if (s === "active") return "pill-active";
+        if (s === "upcoming") return "pill-upcoming";
+        return "pill-locked";
+      }
 
+      function renderTelemetry(data) {
         const dot = document.getElementById("statusDot");
         const statusText = document.getElementById("statusText");
         const statusReason = document.getElementById("statusReason");
@@ -564,58 +431,47 @@
           statusReason.textContent = data.reason ? `(${data.reason})` : "";
         }
 
-        ringFg.style.strokeDashoffset = ringCircumference - (m.pct / 100) * ringCircumference;
-        document.getElementById("ringPct").textContent = `${m.pct.toFixed(2)}%`;
-        document.getElementById("streakBadge").textContent = `STREAK: ${fmtInt(m.streak)}D`;
-        document.getElementById("dayCount").textContent = `DAY ${fmtInt(m.doneDays)} / 4,200`;
-        document.getElementById("daySub").textContent =
-          `${fmtInt(m.leftDays)} remaining • Level ${a.levelNum} • Phase ${a.phaseNum}`;
-        document.getElementById("masterBarFill").style.width = `${m.pct.toFixed(2)}%`;
+        ringFg.style.strokeDashoffset = ringCircumference - (data.pct / 100) * ringCircumference;
+        document.getElementById("ringPct").textContent = `${data.pct.toFixed(2)}%`;
+        document.getElementById("streakBadge").textContent = `STREAK: ${fmtInt(data.streak)}D`;
+        document.getElementById("dayCount").textContent = `DAY ${fmtInt(data.doneDays)} / ${fmtInt(data.totalDays)}`;
+        document.getElementById("activeCoords").textContent = data.activeCoordinates;
+        document.getElementById("masterBarFill").style.width = `${data.pct.toFixed(2)}%`;
 
-        document.getElementById("mDaysVal").textContent = `${fmtInt(m.doneDays)} / 4,200`;
-        document.getElementById("mDaysSub").textContent = `${fmtInt(m.leftDays)} days remaining`;
-        document.getElementById("mWeeksVal").textContent = `${m.weeksDone.toFixed(2)} / 600`;
-        document.getElementById("mWeeksSub").textContent = `${m.weeksLeft.toFixed(2)} weeks remaining`;
-        document.getElementById("mMonthsVal").textContent = `${m.monthsDone.toFixed(2)} / 140`;
-        document.getElementById("mMonthsSub").textContent = `${m.monthsLeft.toFixed(2)} months remaining`;
-        document.getElementById("mPhasesVal").textContent = `${m.fullPhasesDone} / ${m.totalPhases}`;
-        document.getElementById("mPhasesSub").textContent = `Phase ${a.phaseNum}: ${a.daysInPhaseDone} / ${a.daysPerPhase} days`;
-        document.getElementById("mLevelsVal").textContent = `${m.fullLevelsDone} / ${m.totalLevels}`;
-        document.getElementById("mLevelsSub").textContent = `Level ${a.levelNum}: ${a.daysInLevelDone} / ${a.daysPerLevel} days`;
+        const t = data.tiers;
+        const rows = [
+          { label: "DAYS (1–4,200)", d: t.days },
+          { label: "WEEKS (1–600)", d: t.weeks },
+          { label: "MONTHS (1–140)", d: t.months },
+          { label: "PHASES (1–25)", d: t.phases },
+          { label: "LEVELS (1–5)", d: t.levels }
+        ];
 
-        document.getElementById("lDoneDays").textContent = fmtInt(m.doneDays);
-        document.getElementById("lDoneWM").textContent = `${m.weeksDone.toFixed(2)}w / ${m.monthsDone.toFixed(2)}m`;
-        document.getElementById("lDonePL").textContent = `${m.fullPhasesDone} / ${m.fullLevelsDone}`;
-        document.getElementById("lTotalPct").textContent = `${m.pct.toFixed(2)}%`;
-
-        document.getElementById("lNextDay").textContent = `Day ${fmtInt(a.day)}`;
-        document.getElementById("lActiveLevel").textContent = `Level ${a.levelNum} — ${a.levelName}`;
-        document.getElementById("lActivePhase").textContent = `Phase ${a.phaseNum} of 25 • ${a.phasePct.toFixed(1)}%`;
-        document.getElementById("lActiveWeek").textContent = a.activeWeek || "Week 001";
-
-        document.getElementById("lNextPhase").textContent = n.phaseNum
-          ? `Phase ${n.phaseNum} • Starts at Day ${fmtInt(n.phaseStartDay)}`
-          : "Final Phase";
-        document.getElementById("lDaysToPhase").textContent = `${fmtInt(n.daysToNextPhase)} days`;
-        document.getElementById("lNextLevel").textContent = n.levelNum
-          ? `Level ${n.levelNum} • Starts at Day ${fmtInt(n.levelStartDay)}`
-          : "Max Level Reached";
-        document.getElementById("lDaysToLevel").textContent = `${fmtInt(n.daysToNextLevel)} days`;
+        document.getElementById("tierBody").innerHTML = rows
+          .map(
+            (r) => `<tr>
+              <td style="font-weight: 600;">${r.label}</td>
+              <td><span class="pill pill-completed">${fmtInt(r.d.completed)} / ${fmtInt(r.d.total)}</span></td>
+              <td><span class="pill pill-active">${r.d.active}</span></td>
+              <td><span class="pill pill-upcoming">${r.d.upcoming}</span></td>
+              <td class="mono" style="color: var(--text-muted);">${fmtInt(r.d.lockedCount)} (${r.d.lockedRange})</td>
+            </tr>`
+          )
+          .join("");
 
         const feedBody = document.getElementById("feedBody");
         if (!data.feed || data.feed.length === 0) {
           feedBody.innerHTML = `<tr><td colspan="2" style="color: var(--text-muted);">${
-            data.connected ? "No Notion pages found." : "Connect NOTION_TOKEN in Vercel to stream live workspace updates."
+            data.connected ? "No tracker pages found." : "Connect NOTION_TOKEN in Vercel to stream live workspace updates."
           }</td></tr>`;
         } else {
           feedBody.innerHTML = data.feed
-            .map((item) => {
-              const isDone = String(item.status).toLowerCase() === "done";
-              return `<tr>
+            .map(
+              (item) => `<tr>
                 <td>${item.title}</td>
-                <td style="text-align: right;"><span class="feed-status ${isDone ? "done" : ""}">${item.status}</span></td>
-              </tr>`;
-            })
+                <td style="text-align: right;"><span class="pill ${statusPillClass(item.status)}">${item.status}</span></td>
+              </tr>`
+            )
             .join("");
         }
       }
@@ -631,7 +487,6 @@
       }
 
       document.getElementById("syncNowBtn").addEventListener("click", fetchTelemetry);
-
       fetchTelemetry();
       setInterval(fetchTelemetry, 15000);
     })();
