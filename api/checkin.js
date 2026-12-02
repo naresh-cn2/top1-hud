@@ -1,13 +1,20 @@
 const NOTION_API = "https://api.notion.com/v1";
 const NOTION_VERSION = "2022-06-28";
 
+function normalizeNotionId(raw) {
+  if (!raw) return "";
+  const cleaned = String(raw).replace(/-/g, "");
+  const match = cleaned.match(/([0-9a-fA-F]{32})/);
+  return match ? match[1] : raw.trim();
+}
+
 module.exports = async function handler(req, res) {
   if (req.method !== "POST") {
     return res.status(405).json({ ok: false, error: "Method not allowed" });
   }
 
   const token = process.env.NOTION_TOKEN;
-  const rootPageId = process.env.NOTION_ROOT_PAGE_ID;
+  const rootPageId = normalizeNotionId(process.env.NOTION_ROOT_PAGE_ID);
 
   if (!token || !rootPageId) {
     return res.status(400).json({

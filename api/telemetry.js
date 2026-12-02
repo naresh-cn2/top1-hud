@@ -1,6 +1,13 @@
 const NOTION_API = "https://api.notion.com/v1";
 const NOTION_VERSION = "2022-06-28";
 
+function normalizeNotionId(raw) {
+  if (!raw) return "";
+  const cleaned = String(raw).replace(/-/g, "");
+  const match = cleaned.match(/([0-9a-fA-F]{32})/);
+  return match ? match[1] : raw.trim();
+}
+
 const TOTAL_DAYS = 4200;
 const DAYS_PER_PHASE = 168;
 const TOTAL_PHASES = 25;
@@ -175,22 +182,26 @@ module.exports = async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store, max-age=0");
 
   const token = process.env.NOTION_TOKEN;
-  const rootPageId = process.env.NOTION_ROOT_PAGE_ID;
+  const rootPageId = normalizeNotionId(process.env.NOTION_ROOT_PAGE_ID);
 
   if (!token || !rootPageId) {
-    return res.status(200).json(
-      buildTelemetryPayload({
+    return res.status(400).json({
+      ...buildTelemetryPayload({
         connected: false,
         reason: "Awaiting NOTION_TOKEN and NOTION_ROOT_PAGE_ID environment variables",
         doneDays: BASELINE_DAYS,
         taskCounts: { checked: 0, unchecked: 0 },
         feed: []
-      })
-    );
+      }),
+      error: "Missing NOTION_TOKEN or NOTION_ROOT_PAGE_ID"
+    });
   }
 
   try {
-    const rootChildren = await notionFetch(`/blocks/${rootPageId}/children?page_size=50`, token);
+    const [, rootChildren] = await Promise.all([
+      notionFetch(`/pages/${rootPageId}`, token).catch(() => null),
+      notionFetch(`/blocks/${rootPageId}/children?page_size=100`, token)
+    ]);
     const blocks = rootChildren.results || [];
 
     const childPageIds = [];
