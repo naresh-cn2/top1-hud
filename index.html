@@ -6,24 +6,20 @@
   <title>PROJECT TOP 1 — 4,200-Day Executive Command HUD</title>
   <style>
     :root {
-      --bg-body: #191919;
-      --bg-card: #0f1624;
-      --bg-card-elevated: #141e30;
-      --bg-cell: #0b111c;
-      --border-subtle: rgba(56, 189, 248, 0.14);
-      --border-glow: rgba(34, 211, 238, 0.42);
-      --text-primary: #f1f5f9;
-      --text-secondary: #94a3b8;
-      --text-muted: #64748b;
-      --cyan: #22d3ee;
-      --cyan-bright: #38bdf8;
-      --blue: #3b82f6;
-      --indigo: #6366f1;
-      --emerald: #10b981;
-      --amber: #f59e0b;
-      --rose: #f43f5e;
-      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
-      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      --bg-outer: #191919;
+      --bg-card: #202020;
+      --bg-elevated: #262626;
+      --border: #2F2F2F;
+      --border-strong: #3A3A3A;
+      --text-primary: #EDEDED;
+      --text-muted: #8A8F98;
+      --text-dim: #5E636B;
+      --emerald: #10B981;
+      --emerald-dim: rgba(16, 185, 129, 0.14);
+      --blue: #3B82F6;
+      --blue-dim: rgba(59, 130, 246, 0.14);
+      --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     }
 
     * {
@@ -33,10 +29,10 @@
     }
 
     html, body {
-      background-color: var(--bg-body);
+      background-color: var(--bg-outer);
       color: var(--text-primary);
       font-family: var(--font-sans);
-      line-height: 1.45;
+      line-height: 1.4;
       -webkit-font-smoothing: antialiased;
     }
 
@@ -44,354 +40,367 @@
       padding: 16px;
     }
 
-    .hud-shell {
+    .mono {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .hud {
       max-width: 1120px;
       margin: 0 auto;
       display: flex;
       flex-direction: column;
-      gap: 14px;
+      gap: 12px;
     }
 
-    .panel {
-      background: linear-gradient(160deg, var(--bg-card-elevated) 0%, var(--bg-card) 100%);
-      border: 1px solid var(--border-subtle);
-      border-radius: 14px;
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+
+    /* TOP TELEMETRY HEADER */
+    .telemetry-header {
       padding: 18px 20px;
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.04);
-    }
-
-    /* HERO SECTION */
-    .hero {
       display: grid;
-      grid-template-columns: 180px 1fr;
-      gap: 24px;
+      grid-template-columns: 1fr auto;
+      gap: 20px;
       align-items: center;
-      position: relative;
-      overflow: hidden;
     }
 
-    .hero::before {
-      content: "";
-      position: absolute;
-      top: -80px;
-      right: -80px;
-      width: 260px;
-      height: 260px;
-      background: radial-gradient(circle, rgba(34, 211, 238, 0.12) 0%, transparent 70%);
-      pointer-events: none;
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      min-width: 0;
     }
 
     .ring-wrap {
       position: relative;
-      width: 170px;
-      height: 170px;
-      margin: 0 auto;
+      width: 78px;
+      height: 78px;
+      flex-shrink: 0;
       display: flex;
       align-items: center;
       justify-content: center;
     }
 
     .ring-svg {
-      width: 170px;
-      height: 170px;
+      width: 78px;
+      height: 78px;
       transform: rotate(-90deg);
     }
 
     .ring-bg {
       fill: none;
-      stroke: rgba(148, 163, 184, 0.12);
-      stroke-width: 12;
+      stroke: #2B2B2B;
+      stroke-width: 5;
     }
 
-    .ring-progress {
+    .ring-fg {
       fill: none;
-      stroke: url(#hudRingGrad);
-      stroke-width: 12;
+      stroke: var(--blue);
+      stroke-width: 5;
       stroke-linecap: round;
-      transition: stroke-dashoffset 0.55s cubic-bezier(0.22, 1, 0.36, 1);
-      filter: drop-shadow(0 0 8px rgba(34, 211, 238, 0.45));
+      transition: stroke-dashoffset 0.35s ease;
     }
 
-    .ring-center {
+    .ring-label {
       position: absolute;
-      inset: 0;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      text-align: center;
-    }
-
-    .ring-pct {
       font-family: var(--font-mono);
-      font-size: 1.65rem;
-      font-weight: 800;
-      letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums;
+      font-size: 0.85rem;
+      font-weight: 600;
       color: var(--text-primary);
     }
 
-    .ring-level-tag {
-      margin-top: 4px;
-      font-size: 0.68rem;
-      font-weight: 700;
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
-      color: var(--cyan);
-      background: rgba(34, 211, 238, 0.12);
-      border: 1px solid rgba(34, 211, 238, 0.3);
-      padding: 2px 8px;
-      border-radius: 999px;
-    }
-
-    .hero-main {
+    .header-meta {
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 6px;
       min-width: 0;
+      flex: 1;
     }
 
-    .hero-eyebrow {
-      font-size: 0.72rem;
-      font-weight: 700;
-      letter-spacing: 0.14em;
-      text-transform: uppercase;
-      color: var(--cyan);
-    }
-
-    .hero-top-row {
+    .eyebrow-row {
       display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-    }
-
-    .hero-day-counter {
-      font-family: var(--font-mono);
-      font-size: 1.5rem;
-      font-weight: 800;
-      letter-spacing: -0.02em;
-      color: var(--text-primary);
-    }
-
-    .hero-day-counter span.muted {
-      font-size: 0.95rem;
-      font-weight: 500;
-      color: var(--text-secondary);
-    }
-
-    .hero-actions {
-      display: flex;
-      flex-wrap: wrap;
       align-items: center;
       gap: 10px;
+      flex-wrap: wrap;
     }
 
-    .streak-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 6px 12px;
-      border-radius: 999px;
-      background: rgba(245, 158, 11, 0.12);
-      border: 1px solid rgba(245, 158, 11, 0.35);
-      color: #fbbf24;
+    .eyebrow {
+      font-size: 0.7rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .badge {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 0.68rem;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 4px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+    }
+
+    .badge-emerald {
+      color: var(--emerald);
+      border-color: rgba(16, 185, 129, 0.35);
+      background: var(--emerald-dim);
+    }
+
+    .day-headline {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .day-count {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 1.4rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+    }
+
+    .day-sub {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
       font-size: 0.82rem;
-      font-weight: 700;
-      font-family: var(--font-mono);
-    }
-
-    .btn-primary {
-      appearance: none;
-      border: 1px solid rgba(34, 211, 238, 0.55);
-      background: linear-gradient(135deg, rgba(34, 211, 238, 0.22), rgba(59, 130, 246, 0.25));
-      color: #ecfeff;
-      font-family: var(--font-sans);
-      font-size: 0.85rem;
-      font-weight: 700;
-      padding: 8px 16px;
-      border-radius: 10px;
-      cursor: pointer;
-      transition: transform 0.12s ease, box-shadow 0.2s ease, background 0.2s ease;
-      box-shadow: 0 0 18px rgba(34, 211, 238, 0.18);
-    }
-
-    .btn-primary:hover:not(:disabled) {
-      transform: translateY(-1px);
-      box-shadow: 0 0 24px rgba(34, 211, 238, 0.35);
-      background: linear-gradient(135deg, rgba(34, 211, 238, 0.32), rgba(59, 130, 246, 0.35));
-    }
-
-    .btn-primary:active:not(:disabled) {
-      transform: translateY(0);
-    }
-
-    .btn-primary:disabled {
-      opacity: 0.5;
-      cursor: not-allowed;
-    }
-
-    .master-bar-wrap {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-
-    .master-bar-meta {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 0.78rem;
-      color: var(--text-secondary);
-      font-family: var(--font-mono);
+      color: var(--text-muted);
     }
 
     .master-bar-track {
-      height: 10px;
+      height: 5px;
       width: 100%;
-      background: rgba(15, 23, 42, 0.9);
-      border: 1px solid rgba(148, 163, 184, 0.15);
-      border-radius: 999px;
+      max-width: 440px;
+      background: #2B2B2B;
+      border-radius: 3px;
       overflow: hidden;
     }
 
     .master-bar-fill {
       height: 100%;
       width: 0%;
-      border-radius: 999px;
-      background: linear-gradient(90deg, var(--cyan) 0%, var(--blue) 55%, var(--indigo) 100%);
-      box-shadow: 0 0 12px rgba(34, 211, 238, 0.45);
-      transition: width 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+      background: var(--blue);
+      transition: width 0.35s ease;
     }
 
-    /* 5-CARD BREAKDOWN STRIP */
-    .breakdown-grid {
-      display: grid;
-      grid-template-columns: repeat(5, minmax(0, 1fr));
+    .header-right {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
       gap: 10px;
     }
 
-    .stat-card {
-      background: linear-gradient(180deg, rgba(20, 30, 48, 0.95) 0%, rgba(11, 17, 28, 0.95) 100%);
-      border: 1px solid var(--border-subtle);
-      border-radius: 12px;
-      padding: 12px 14px;
+    .clock-block {
+      text-align: right;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .live-clock {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text-primary);
+      letter-spacing: 0.03em;
+    }
+
+    .countdown-text {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 0.72rem;
+      color: var(--text-muted);
+    }
+
+    .countdown-track {
+      width: 220px;
+      height: 3px;
+      background: #2B2B2B;
+      border-radius: 2px;
+      overflow: hidden;
+      margin-left: auto;
+    }
+
+    .countdown-fill {
+      height: 100%;
+      background: var(--text-muted);
+      transition: width 1s linear;
+    }
+
+    .btn-primary {
+      appearance: none;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-strong);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 0.8rem;
+      font-weight: 600;
+      padding: 8px 14px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background 0.12s ease, border-color 0.12s ease;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: #2E2E2E;
+      border-color: var(--blue);
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    /* 5-METRIC PRECISION STRIP */
+    .metrics-strip {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      overflow: hidden;
+    }
+
+    .metric-cell {
+      padding: 14px 16px;
+      border-right: 1px solid var(--border);
       display: flex;
       flex-direction: column;
       gap: 4px;
     }
 
-    .stat-label {
-      font-size: 0.7rem;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-      color: var(--text-secondary);
+    .metric-cell:last-child {
+      border-right: none;
     }
 
-    .stat-value {
+    .metric-label {
+      font-size: 0.68rem;
+      font-weight: 600;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .metric-value {
       font-family: var(--font-mono);
-      font-size: 1.15rem;
-      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      font-size: 1.08rem;
+      font-weight: 700;
       color: var(--text-primary);
     }
 
-    .stat-sub {
+    .metric-sub {
       font-family: var(--font-mono);
-      font-size: 0.72rem;
-      color: var(--cyan);
+      font-variant-numeric: tabular-nums;
+      font-size: 0.71rem;
+      color: var(--text-muted);
     }
 
-    /* 3-COLUMN STATUS INTELLIGENCE ROW */
-    .intel-grid {
+    /* 3-COLUMN EXECUTION LEDGER */
+    .ledger-grid {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 12px;
     }
 
-    .intel-card {
-      background: linear-gradient(180deg, rgba(20, 30, 48, 0.9) 0%, rgba(11, 17, 28, 0.95) 100%);
-      border: 1px solid var(--border-subtle);
-      border-radius: 12px;
-      padding: 14px 16px;
+    .ledger-card {
       display: flex;
       flex-direction: column;
-      gap: 10px;
     }
 
-    .intel-title {
-      font-size: 0.76rem;
-      font-weight: 800;
+    .ledger-head {
+      background: var(--bg-elevated);
+      border-bottom: 1px solid var(--border);
+      padding: 9px 14px;
+      font-size: 0.7rem;
+      font-weight: 700;
       letter-spacing: 0.08em;
       text-transform: uppercase;
-      color: var(--text-primary);
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      padding-bottom: 8px;
-      border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+      color: var(--text-muted);
+      border-radius: 8px 8px 0 0;
     }
 
-    .intel-list {
+    .ledger-body {
+      padding: 12px 14px;
       display: flex;
       flex-direction: column;
-      gap: 6px;
+      gap: 8px;
     }
 
-    .intel-row {
+    .ledger-row {
       display: flex;
       justify-content: space-between;
       align-items: baseline;
-      gap: 8px;
-      font-size: 0.8rem;
+      gap: 10px;
+      font-size: 0.78rem;
     }
 
-    .intel-key {
-      color: var(--text-secondary);
+    .ledger-key {
+      color: var(--text-muted);
     }
 
-    .intel-val {
+    .ledger-val {
       font-family: var(--font-mono);
-      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      font-weight: 600;
       color: var(--text-primary);
       text-align: right;
     }
 
-    .intel-val.accent {
-      color: var(--cyan);
+    .ledger-val.emerald {
+      color: var(--emerald);
     }
 
-    /* CALENDAR SECTION */
-    .calendar-header {
+    /* 28-DAY REAL-CALENDAR MATRIX */
+    .matrix-card {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .matrix-head {
+      background: var(--bg-elevated);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 16px;
+      border-radius: 8px 8px 0 0;
       display: flex;
       flex-wrap: wrap;
       justify-content: space-between;
       align-items: center;
-      gap: 12px;
-      margin-bottom: 14px;
+      gap: 10px;
     }
 
-    .calendar-title-wrap {
+    .matrix-title-group {
       display: flex;
-      flex-direction: column;
-      gap: 2px;
+      align-items: baseline;
+      gap: 12px;
+      flex-wrap: wrap;
     }
 
-    .calendar-title {
-      font-size: 0.88rem;
-      font-weight: 800;
-      letter-spacing: 0.06em;
+    .matrix-title {
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
       text-transform: uppercase;
       color: var(--text-primary);
     }
 
-    .calendar-range {
+    .matrix-range {
       font-family: var(--font-mono);
-      font-size: 0.75rem;
-      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+      font-size: 0.72rem;
+      color: var(--text-muted);
     }
 
-    .calendar-controls {
+    .matrix-controls {
       display: flex;
       flex-wrap: wrap;
       gap: 6px;
@@ -399,24 +408,25 @@
 
     .btn-ghost {
       appearance: none;
-      background: rgba(15, 23, 42, 0.85);
-      border: 1px solid rgba(148, 163, 184, 0.22);
+      background: var(--bg-card);
+      border: 1px solid var(--border);
       color: var(--text-primary);
       font-family: var(--font-sans);
-      font-size: 0.75rem;
+      font-size: 0.72rem;
       font-weight: 600;
-      padding: 6px 10px;
-      border-radius: 8px;
+      padding: 5px 10px;
+      border-radius: 6px;
       cursor: pointer;
-      transition: border-color 0.15s ease, background 0.15s ease;
+      transition: border-color 0.12s ease, background 0.12s ease;
     }
 
     .btn-ghost:hover {
-      border-color: var(--cyan);
-      background: rgba(34, 211, 238, 0.1);
+      border-color: var(--border-strong);
+      background: #2C2C2C;
     }
 
-    .calendar-grid {
+    .matrix-grid {
+      padding: 14px 16px;
       display: grid;
       grid-template-columns: repeat(14, minmax(0, 1fr));
       gap: 6px;
@@ -424,239 +434,316 @@
 
     .day-cell {
       appearance: none;
-      background: var(--bg-cell);
-      border: 1px solid rgba(148, 163, 184, 0.16);
-      border-radius: 8px;
-      padding: 8px 4px;
+      background: var(--bg-outer);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 7px 4px;
       display: flex;
       flex-direction: column;
       align-items: center;
-      justify-content: center;
-      gap: 4px;
+      gap: 3px;
       cursor: pointer;
-      color: var(--text-secondary);
-      transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease;
+      color: var(--text-muted);
+      transition: border-color 0.12s ease, background 0.12s ease;
     }
 
     .day-cell:hover {
-      transform: translateY(-1px);
-      border-color: var(--cyan-bright);
+      border-color: var(--border-strong);
+      background: #222222;
     }
 
     .day-cell.checked {
-      background: linear-gradient(160deg, rgba(16, 185, 129, 0.2) 0%, rgba(6, 78, 59, 0.35) 100%);
-      border-color: rgba(16, 185, 129, 0.55);
-      color: #ecfdf5;
+      background: rgba(16, 185, 129, 0.08);
+      border-color: rgba(16, 185, 129, 0.35);
+      color: var(--text-primary);
     }
 
-    .day-cell.active-target {
-      border-color: var(--cyan);
-      box-shadow: 0 0 0 1px rgba(34, 211, 238, 0.45), 0 0 12px rgba(34, 211, 238, 0.22);
+    .day-cell.is-today {
+      border-color: var(--blue);
+      box-shadow: inset 0 0 0 1px rgba(59, 130, 246, 0.35);
     }
 
-    .day-num {
+    .cell-date {
       font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 0.64rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .day-cell.is-today .cell-date {
+      color: var(--blue);
+    }
+
+    .cell-day {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
       font-size: 0.72rem;
       font-weight: 700;
+      color: var(--text-primary);
     }
 
-    .day-box {
-      width: 14px;
-      height: 14px;
-      border-radius: 4px;
-      border: 1.5px solid rgba(148, 163, 184, 0.4);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 0.65rem;
-      font-weight: 900;
+    .cell-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #333333;
+      margin-top: 2px;
     }
 
-    .day-cell.checked .day-box {
+    .day-cell.checked .cell-dot {
       background: var(--emerald);
-      border-color: var(--emerald);
-      color: #022c22;
     }
 
-    /* RESPONSIVE */
+    .day-cell.is-today:not(.checked) .cell-dot {
+      background: var(--blue);
+    }
+
+    /* UTILITY DRAWER (START DATE / BACKUP JSON) */
+    .utility-drawer {
+      border-top: 1px solid var(--border);
+      padding: 12px 16px;
+      background: var(--bg-elevated);
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+      border-radius: 0 0 8px 8px;
+    }
+
+    .utility-drawer.open {
+      display: flex;
+    }
+
+    .utility-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.76rem;
+      color: var(--text-muted);
+    }
+
+    .input-dark {
+      background: var(--bg-outer);
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      padding: 5px 8px;
+      border-radius: 5px;
+    }
+
+    .textarea-dark {
+      width: 100%;
+      min-height: 64px;
+      background: var(--bg-outer);
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      padding: 8px;
+      border-radius: 5px;
+      resize: vertical;
+    }
+
     @media (max-width: 900px) {
-      .hero {
+      .telemetry-header {
         grid-template-columns: 1fr;
-        text-align: center;
       }
-      .hero-top-row {
-        justify-content: center;
+      .header-right {
+        align-items: flex-start;
       }
-      .breakdown-grid {
+      .clock-block {
+        text-align: left;
+      }
+      .countdown-track {
+        margin-left: 0;
+      }
+      .metrics-strip {
         grid-template-columns: repeat(2, minmax(0, 1fr));
       }
-      .intel-grid {
+      .metric-cell {
+        border-bottom: 1px solid var(--border);
+      }
+      .ledger-grid {
         grid-template-columns: 1fr;
       }
-      .calendar-grid {
+      .matrix-grid {
         grid-template-columns: repeat(7, minmax(0, 1fr));
       }
     }
   </style>
 </head>
 <body>
-  <main class="hud-shell">
-    <!-- HERO SECTION -->
-    <section class="panel hero" aria-label="Master Progress Hero">
-      <div class="ring-wrap">
-        <svg class="ring-svg" viewBox="0 0 160 160" aria-hidden="true">
-          <defs>
-            <linearGradient id="hudRingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stop-color="#22d3ee" />
-              <stop offset="55%" stop-color="#3b82f6" />
-              <stop offset="100%" stop-color="#6366f1" />
-            </linearGradient>
-          </defs>
-          <circle class="ring-bg" cx="80" cy="80" r="68"></circle>
-          <circle id="ringProgress" class="ring-progress" cx="80" cy="80" r="68"></circle>
-        </svg>
-        <div class="ring-center">
-          <div id="ringPct" class="ring-pct">2.00%</div>
-          <div id="ringLevelTag" class="ring-level-tag">LEVEL 1</div>
+  <main class="hud">
+    <!-- TOP TELEMETRY HEADER -->
+    <section class="card telemetry-header" aria-label="Telemetry Header">
+      <div class="header-left">
+        <div class="ring-wrap">
+          <svg class="ring-svg" viewBox="0 0 80 80" aria-hidden="true">
+            <circle class="ring-bg" cx="40" cy="40" r="34"></circle>
+            <circle id="ringFg" class="ring-fg" cx="40" cy="40" r="34"></circle>
+          </svg>
+          <div id="ringPct" class="ring-label">2.00%</div>
         </div>
-      </div>
 
-      <div class="hero-main">
-        <div class="hero-eyebrow">PROJECT TOP 1 — ZERO TO TOP 1 ON GLOBE</div>
-        <div class="hero-top-row">
-          <div id="heroDayCounter" class="hero-day-counter">
-            DAY 84 <span class="muted">/ 4,200 Days • 4,116 Left</span>
+        <div class="header-meta">
+          <div class="eyebrow-row">
+            <span class="eyebrow">PROJECT TOP 1 — 4,200-DAY COMMAND HUD</span>
+            <span id="streakBadge" class="badge badge-emerald">STREAK: 84D</span>
+            <span id="consistencyBadge" class="badge">CONSISTENCY: 100.0%</span>
           </div>
-          <div class="hero-actions">
-            <div id="streakPill" class="streak-pill">🔥 84-Day Streak</div>
-            <button id="checkNextBtn" class="btn-primary" type="button">⚡ Check Day 85</button>
-          </div>
-        </div>
-        <div class="master-bar-wrap">
-          <div class="master-bar-meta">
-            <span id="masterBarLabel">Level 1 — Beginner • Phase 1</span>
-            <span id="masterBarPct">2.00%</span>
+          <div class="day-headline">
+            <span id="dayCount" class="day-count">DAY 84 / 4,200</span>
+            <span id="daySub" class="day-sub">4,116 remaining • Level 1 • Phase 1</span>
           </div>
           <div class="master-bar-track">
             <div id="masterBarFill" class="master-bar-fill"></div>
           </div>
         </div>
       </div>
+
+      <div class="header-right">
+        <div class="clock-block">
+          <div id="liveClock" class="live-clock">DEC 03, 2026 • 00:00:00</div>
+          <div id="countdownText" class="countdown-text">23h 59m remaining to lock in Day 85</div>
+          <div class="countdown-track">
+            <div id="countdownFill" class="countdown-fill" style="width: 100%;"></div>
+          </div>
+        </div>
+        <button id="markTodayBtn" class="btn-primary" type="button">Mark Dec 3 Complete (Day 85)</button>
+      </div>
     </section>
 
-    <!-- 5-CARD BREAKDOWN STRIP -->
-    <section class="breakdown-grid" aria-label="Unit Breakdown">
-      <article class="stat-card">
-        <div class="stat-label">Days Done</div>
-        <div id="cardDaysVal" class="stat-value">84 / 4,200</div>
-        <div id="cardDaysSub" class="stat-sub">4,116 days left</div>
+    <!-- 5-METRIC PRECISION STRIP -->
+    <section class="card metrics-strip" aria-label="5-Metric Precision Strip">
+      <div class="metric-cell">
+        <div class="metric-label">DAYS</div>
+        <div id="mDaysVal" class="metric-value">84 / 4,200</div>
+        <div id="mDaysSub" class="metric-sub">Finish: Mar 11, 2038</div>
+      </div>
+      <div class="metric-cell">
+        <div class="metric-label">WEEKS</div>
+        <div id="mWeeksVal" class="metric-value">12.00 / 600</div>
+        <div id="mWeeksSub" class="metric-sub">588.00w remaining</div>
+      </div>
+      <div class="metric-cell">
+        <div class="metric-label">MONTHS (30D)</div>
+        <div id="mMonthsVal" class="metric-value">2.80 / 140</div>
+        <div id="mMonthsSub" class="metric-sub">137.20m remaining</div>
+      </div>
+      <div class="metric-cell">
+        <div class="metric-label">PHASES (25)</div>
+        <div id="mPhasesVal" class="metric-value">0 / 25</div>
+        <div id="mPhasesSub" class="metric-sub">P1 ends Feb 24, 2027</div>
+      </div>
+      <div class="metric-cell">
+        <div class="metric-label">LEVELS (5)</div>
+        <div id="mLevelsVal" class="metric-value">0 / 5</div>
+        <div id="mLevelsSub" class="metric-sub">L2 unlocks Dec 28, 2028</div>
+      </div>
+    </section>
+
+    <!-- 3-COLUMN EXECUTION LEDGER -->
+    <section class="ledger-grid" aria-label="Execution Ledger">
+      <article class="card ledger-card">
+        <div class="ledger-head">COMPLETED</div>
+        <div class="ledger-body">
+          <div class="ledger-row">
+            <span class="ledger-key">Verified Days</span>
+            <span id="lDoneDays" class="ledger-val emerald">84</span>
+          </div>
+          <div class="ledger-row">
+            <span class="ledger-key">Elapsed Weeks / Months</span>
+            <span id="lDoneWM" class="ledger-val">12.00w / 2.80m</span>
+          </div>
+          <div class="ledger-row">
+            <span class="ledger-key">Full Phases / Levels</span>
+            <span id="lDonePL" class="ledger-val">0 / 0</span>
+          </div>
+          <div class="ledger-row">
+            <span class="ledger-key">Execution Consistency</span>
+            <span id="lConsistency" class="ledger-val emerald">100.0% (84/84)</span>
+          </div>
+        </div>
       </article>
-      <article class="stat-card">
-        <div class="stat-label">Weeks Done</div>
-        <div id="cardWeeksVal" class="stat-value">12.0 / 600</div>
-        <div id="cardWeeksSub" class="stat-sub">588.0 weeks left</div>
+
+      <article class="card ledger-card">
+        <div class="ledger-head">ACTIVE SPRINT</div>
+        <div class="ledger-body">
+          <div class="ledger-row">
+            <span class="ledger-key">Today's Target</span>
+            <span id="lActiveDay" class="ledger-val">Day 85 (Dec 3, 2026)</span>
+          </div>
+          <div class="ledger-row">
+            <span class="ledger-key">Active Level</span>
+            <span id="lActiveLevel" class="ledger-val">Level 1 — Beginner</span>
+          </div>
+          <div class="ledger-row">
+            <span class="ledger-key">Active Phase</span>
+            <span id="lActivePhase" class="ledger-val">Phase 1 (84/168 • 50.0%)</span>
+          </div>
+          <div class="ledger-row">
+            <span class="ledger-key">Phase 1 Completion</span>
+            <span id="lPhaseEnd" class="ledger-val">Feb 24, 2027</span>
+          </div>
+        </div>
       </article>
-      <article class="stat-card">
-        <div class="stat-label">Months (30d)</div>
-        <div id="cardMonthsVal" class="stat-value">2.8 / 140</div>
-        <div id="cardMonthsSub" class="stat-sub">137.2 months left</div>
-      </article>
-      <article class="stat-card">
-        <div class="stat-label">Phases (168d)</div>
-        <div id="cardPhasesVal" class="stat-value">0 / 25</div>
-        <div id="cardPhasesSub" class="stat-sub">Phase 1: 50.0%</div>
-      </article>
-      <article class="stat-card">
-        <div class="stat-label">Levels (840d)</div>
-        <div id="cardLevelsVal" class="stat-value">0 / 5</div>
-        <div id="cardLevelsSub" class="stat-sub">Active: Level 1</div>
+
+      <article class="card ledger-card">
+        <div class="ledger-head">UPCOMING MILESTONE</div>
+        <div class="ledger-body">
+          <div class="ledger-row">
+            <span class="ledger-key">Next Phase</span>
+            <span id="lNextPhase" class="ledger-val">Phase 2 • Feb 25, 2027</span>
+          </div>
+          <div class="ledger-row">
+            <span class="ledger-key">Next Level Unlock</span>
+            <span id="lNextLevel" class="ledger-val">Level 2 • Dec 28, 2028</span>
+          </div>
+          <div class="ledger-row">
+            <span class="ledger-key">Days to Next Level</span>
+            <span id="lDaysToLevel" class="ledger-val">756 days</span>
+          </div>
+          <div class="ledger-row">
+            <span class="ledger-key">Day 4,200 Horizon</span>
+            <span id="lHorizonDate" class="ledger-val">Mar 11, 2038</span>
+          </div>
+        </div>
       </article>
     </section>
 
-    <!-- 3-COLUMN STATUS INTELLIGENCE ROW -->
-    <section class="intel-grid" aria-label="Status Intelligence">
-      <article class="intel-card">
-        <div class="intel-title">✅ COMPLETED</div>
-        <div class="intel-list">
-          <div class="intel-row">
-            <span class="intel-key">Total Days</span>
-            <span id="intelDoneDays" class="intel-val">84</span>
-          </div>
-          <div class="intel-row">
-            <span class="intel-key">Weeks / Months</span>
-            <span id="intelDoneWM" class="intel-val">12.0w / 2.8m</span>
-          </div>
-          <div class="intel-row">
-            <span class="intel-key">Full Phases / Levels</span>
-            <span id="intelDonePL" class="intel-val">0 / 0</span>
-          </div>
-          <div class="intel-row">
-            <span class="intel-key">Current Phase Progress</span>
-            <span id="intelPhaseProg" class="intel-val accent">84 / 168 (50.0%)</span>
-          </div>
+    <!-- 28-DAY REAL-CALENDAR MATRIX -->
+    <section class="card matrix-card" aria-label="28-Day Real-Calendar Matrix">
+      <div class="matrix-head">
+        <div class="matrix-title-group">
+          <span class="matrix-title">28-DAY EXECUTION MATRIX</span>
+          <span id="matrixRange" class="matrix-range">Days 71 – 98</span>
         </div>
-      </article>
-
-      <article class="intel-card">
-        <div class="intel-title">⚡ CURRENTLY ACTIVE</div>
-        <div class="intel-list">
-          <div class="intel-row">
-            <span class="intel-key">Active Day</span>
-            <span id="intelActiveDay" class="intel-val accent">Day 85</span>
-          </div>
-          <div class="intel-row">
-            <span class="intel-key">Active Level</span>
-            <span id="intelActiveLevel" class="intel-val">Level 1 — Beginner</span>
-          </div>
-          <div class="intel-row">
-            <span class="intel-key">Active Phase</span>
-            <span id="intelActivePhase" class="intel-val">Phase 1 of 25</span>
-          </div>
-          <div class="intel-row">
-            <span class="intel-key">Days Left in Phase</span>
-            <span id="intelPhaseLeft" class="intel-val">84 days</span>
-          </div>
-        </div>
-      </article>
-
-      <article class="intel-card">
-        <div class="intel-title">🎯 WHAT IS NEXT</div>
-        <div class="intel-list">
-          <div class="intel-row">
-            <span class="intel-key">Next Phase</span>
-            <span id="intelNextPhase" class="intel-val accent">Phase 2 (Day 169)</span>
-          </div>
-          <div class="intel-row">
-            <span class="intel-key">Next Level Unlock</span>
-            <span id="intelNextLevel" class="intel-val">Level 2 (Day 841)</span>
-          </div>
-          <div class="intel-row">
-            <span class="intel-key">Days to Next Phase</span>
-            <span id="intelDaysToPhase" class="intel-val">84 days</span>
-          </div>
-          <div class="intel-row">
-            <span class="intel-key">Days to Next Level</span>
-            <span id="intelDaysToLevel" class="intel-val">756 days</span>
-          </div>
-        </div>
-      </article>
-    </section>
-
-    <!-- INTERACTIVE DAILY EXECUTION CHECKBOX CALENDAR -->
-    <section class="panel" aria-label="Daily Execution Calendar">
-      <div class="calendar-header">
-        <div class="calendar-title-wrap">
-          <div class="calendar-title">Daily Execution Matrix (28-Day Window)</div>
-          <div id="calendarRange" class="calendar-range">Showing Days 71 – 98 of 4,200</div>
-        </div>
-        <div class="calendar-controls">
-          <button id="prevWindowBtn" class="btn-ghost" type="button">◀ Prev 28d</button>
-          <button id="currentWindowBtn" class="btn-ghost" type="button">Current</button>
-          <button id="nextWindowBtn" class="btn-ghost" type="button">Next 28d ▶</button>
-          <button id="setDayBtn" class="btn-ghost" type="button">Set Day #</button>
+        <div class="matrix-controls">
+          <button id="prevBtn" class="btn-ghost" type="button">Prev</button>
+          <button id="todayBtn" class="btn-ghost" type="button">Today</button>
+          <button id="nextBtn" class="btn-ghost" type="button">Next</button>
+          <button id="toggleUtilityBtn" class="btn-ghost" type="button">Backup / Restore JSON</button>
         </div>
       </div>
-      <div id="calendarGrid" class="calendar-grid"></div>
+
+      <div id="matrixGrid" class="matrix-grid"></div>
+
+      <div id="utilityDrawer" class="utility-drawer">
+        <div class="utility-row">
+          <label for="startDateInput">Program Start Date (Day 1):</label>
+          <input id="startDateInput" class="input-dark" type="date" />
+          <button id="applyStartDateBtn" class="btn-ghost" type="button">Update Start Date</button>
+        </div>
+        <div class="utility-row">
+          <span>Export / Import State JSON:</span>
+          <button id="exportJsonBtn" class="btn-ghost" type="button">Copy Export JSON</button>
+          <button id="importJsonBtn" class="btn-ghost" type="button">Import JSON</button>
+        </div>
+        <textarea id="jsonBox" class="textarea-dark" placeholder="Paste exported JSON here to restore..."></textarea>
+      </div>
     </section>
   </main>
 
@@ -667,8 +754,10 @@
       const TOTAL_PHASES = 25;
       const DAYS_PER_LEVEL = 840;
       const TOTAL_LEVELS = 5;
-      const STORAGE_KEY = "top1_master_hud_v2";
       const WINDOW_SIZE = 28;
+      const STORAGE_KEY = "top1_master_hud_v2";
+      const START_DATE_KEY = "top1_start_date_v1";
+      const DEFAULT_START_DATE = "2026-09-10"; // Day 1 = Sep 10, 2026 -> Dec 3, 2026 = Day 85
 
       const LEVELS = [
         { num: 1, name: "Beginner", start: 1, end: 840 },
@@ -678,41 +767,74 @@
         { num: 5, name: "Top 1 Mastery", start: 3361, end: 4200 }
       ];
 
-      function buildInitialState() {
-        const days = new Array(TOTAL_DAYS).fill(false);
-        for (let i = 0; i < 84; i++) {
-          days[i] = true;
-        }
-        return days;
+      const MONTHS_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+      const MONTHS_UPPER = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+
+      function parseLocalDate(isoStr) {
+        const [y, m, d] = isoStr.split("-").map(Number);
+        return new Date(y, m - 1, d, 0, 0, 0, 0);
       }
 
-      function loadState() {
+      function addDays(baseDate, offset) {
+        const d = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate() + offset);
+        return d;
+      }
+
+      function formatShortDate(date) {
+        return `${MONTHS_SHORT[date.getMonth()]} ${date.getDate()}`;
+      }
+
+      function formatFullDate(date) {
+        return `${MONTHS_SHORT[date.getMonth()]} ${date.getDate()}, ${date.getFullYear()}`;
+      }
+
+      function loadStartDateStr() {
+        try {
+          const saved = localStorage.getItem(START_DATE_KEY);
+          if (saved && /^\d{4}-\d{2}-\d{2}$/.test(saved)) return saved;
+        } catch (e) {}
+        return DEFAULT_START_DATE;
+      }
+
+      function saveStartDateStr(str) {
+        try {
+          localStorage.setItem(START_DATE_KEY, str);
+        } catch (e) {}
+      }
+
+      function buildInitialDays() {
+        const arr = new Array(TOTAL_DAYS).fill(false);
+        for (let i = 0; i < 84; i++) arr[i] = true;
+        return arr;
+      }
+
+      function loadDays() {
         try {
           const raw = localStorage.getItem(STORAGE_KEY);
-          if (!raw) return buildInitialState();
+          if (!raw) return buildInitialDays();
           const parsed = JSON.parse(raw);
           if (Array.isArray(parsed) && parsed.length === TOTAL_DAYS) {
             return parsed.map(Boolean);
           }
-        } catch (e) {
-          // Fallback to initial state if storage is unavailable or corrupted
-        }
-        return buildInitialState();
+        } catch (e) {}
+        return buildInitialDays();
       }
 
-      function saveState(days) {
+      function saveDays(days) {
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(days));
-        } catch (e) {
-          // Ignore storage quota errors
-        }
+        } catch (e) {}
       }
 
-      let completedDays = loadState();
+      let startDateStr = loadStartDateStr();
+      let completedDays = loadDays();
 
-      function getNextActiveDay(days) {
-        const idx = days.indexOf(false);
-        return idx === -1 ? TOTAL_DAYS : idx + 1;
+      function getTodayDayNumber() {
+        const now = new Date();
+        const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        const start = parseLocalDate(startDateStr);
+        const diffDays = Math.floor((todayMidnight - start) / 86400000) + 1;
+        return Math.max(1, Math.min(TOTAL_DAYS, diffDays));
       }
 
       function getWindowStartForDay(day) {
@@ -720,27 +842,54 @@
         return Math.max(1, Math.min(TOTAL_DAYS - WINDOW_SIZE + 1, centered));
       }
 
-      let windowStart = getWindowStartForDay(getNextActiveDay(completedDays));
+      let windowStart = getWindowStartForDay(getTodayDayNumber());
 
-      const ringEl = document.getElementById("ringProgress");
-      const ringRadius = 68;
+      const ringFg = document.getElementById("ringFg");
+      const ringRadius = 34;
       const ringCircumference = 2 * Math.PI * ringRadius;
-      ringEl.style.strokeDasharray = `${ringCircumference} ${ringCircumference}`;
+      ringFg.style.strokeDasharray = `${ringCircumference} ${ringCircumference}`;
 
-      function formatInt(n) {
+      function fmtInt(n) {
         return n.toLocaleString("en-US");
       }
 
       function computeStreak(days) {
-        let streak = 0;
+        let s = 0;
         for (let i = 0; i < days.length; i++) {
-          if (days[i]) streak++;
+          if (days[i]) s++;
           else break;
         }
-        return streak;
+        return s;
+      }
+
+      function updateClock() {
+        const now = new Date();
+        const mon = MONTHS_UPPER[now.getMonth()];
+        const dd = String(now.getDate()).padStart(2, "0");
+        const yyyy = now.getFullYear();
+        const hh = String(now.getHours()).padStart(2, "0");
+        const mm = String(now.getMinutes()).padStart(2, "0");
+        const ss = String(now.getSeconds()).padStart(2, "0");
+        document.getElementById("liveClock").textContent = `${mon} ${dd}, ${yyyy} • ${hh}:${mm}:${ss}`;
+
+        const endOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 0, 0);
+        const msLeft = Math.max(0, endOfDay - now);
+        const totalSecLeft = Math.floor(msLeft / 1000);
+        const hrsLeft = Math.floor(totalSecLeft / 3600);
+        const minsLeft = Math.floor((totalSecLeft % 3600) / 60);
+        const todayDay = getTodayDayNumber();
+
+        document.getElementById("countdownText").textContent =
+          `${hrsLeft}h ${String(minsLeft).padStart(2, "0")}m remaining to lock in Day ${fmtInt(todayDay)}`;
+        const pctRemaining = (msLeft / 86400000) * 100;
+        document.getElementById("countdownFill").style.width = `${pctRemaining.toFixed(2)}%`;
       }
 
       function render() {
+        const start = parseLocalDate(startDateStr);
+        const todayDay = getTodayDayNumber();
+        const todayDate = addDays(start, todayDay - 1);
+
         const doneCount = completedDays.reduce((acc, v) => acc + (v ? 1 : 0), 0);
         const leftCount = TOTAL_DAYS - doneCount;
         const pct = (doneCount / TOTAL_DAYS) * 100;
@@ -748,10 +897,17 @@
         const weeksLeft = leftCount / 7;
         const monthsDone = doneCount / 30;
         const monthsLeft = leftCount / 30;
-
-        const activeDay = getNextActiveDay(completedDays);
         const streak = computeStreak(completedDays);
 
+        // Elapsed days up to yesterday (or today if today is checked)
+        const elapsedTarget = Math.max(1, todayDay - (completedDays[todayDay - 1] ? 0 : 1));
+        let elapsedChecked = 0;
+        for (let i = 0; i < elapsedTarget; i++) {
+          if (completedDays[i]) elapsedChecked++;
+        }
+        const consistencyPct = (elapsedChecked / elapsedTarget) * 100;
+
+        const activeDay = Math.min(TOTAL_DAYS, todayDay);
         const activeLevelIdx = Math.min(TOTAL_LEVELS - 1, Math.floor((activeDay - 1) / DAYS_PER_LEVEL));
         const activeLevel = LEVELS[activeLevelIdx];
         const fullLevelsDone = Math.floor(doneCount / DAYS_PER_LEVEL);
@@ -761,152 +917,196 @@
         const phaseStartDay = (activePhaseNum - 1) * DAYS_PER_PHASE + 1;
         const phaseEndDay = activePhaseNum * DAYS_PER_PHASE;
 
-        let daysInCurrentPhaseDone = 0;
+        let daysInPhaseDone = 0;
         for (let d = phaseStartDay; d <= phaseEndDay; d++) {
-          if (completedDays[d - 1]) daysInCurrentPhaseDone++;
+          if (completedDays[d - 1]) daysInPhaseDone++;
         }
-        const phasePct = (daysInCurrentPhaseDone / DAYS_PER_PHASE) * 100;
-        const daysLeftInPhase = DAYS_PER_PHASE - daysInCurrentPhaseDone;
+        const phasePct = (daysInPhaseDone / DAYS_PER_PHASE) * 100;
 
-        // Ring
-        const offset = ringCircumference - (pct / 100) * ringCircumference;
-        ringEl.style.strokeDashoffset = offset;
+        const phaseEndDate = addDays(start, phaseEndDay - 1);
+        const nextPhaseStartDate = addDays(start, phaseEndDay);
+        const horizonDate = addDays(start, TOTAL_DAYS - 1);
+
+        // Ring & Header
+        ringFg.style.strokeDashoffset = ringCircumference - (pct / 100) * ringCircumference;
         document.getElementById("ringPct").textContent = `${pct.toFixed(2)}%`;
-        document.getElementById("ringLevelTag").textContent = `LEVEL ${activeLevel.num}`;
-
-        // Hero
-        document.getElementById("heroDayCounter").innerHTML =
-          `DAY ${formatInt(doneCount)} <span class="muted">/ ${formatInt(TOTAL_DAYS)} Days • ${formatInt(leftCount)} Left</span>`;
-        document.getElementById("streakPill").textContent = `🔥 ${formatInt(streak)}-Day Streak`;
-
-        const checkNextBtn = document.getElementById("checkNextBtn");
-        if (doneCount >= TOTAL_DAYS) {
-          checkNextBtn.textContent = "🏆 4,200 Days Complete";
-          checkNextBtn.disabled = true;
-        } else {
-          checkNextBtn.textContent = `⚡ Check Day ${formatInt(activeDay)}`;
-          checkNextBtn.disabled = false;
-        }
-
-        document.getElementById("masterBarLabel").textContent =
-          `Level ${activeLevel.num} — ${activeLevel.name} • Phase ${activePhaseNum}`;
-        document.getElementById("masterBarPct").textContent = `${pct.toFixed(2)}%`;
+        document.getElementById("streakBadge").textContent = `STREAK: ${fmtInt(streak)}D`;
+        document.getElementById("consistencyBadge").textContent = `CONSISTENCY: ${consistencyPct.toFixed(1)}%`;
+        document.getElementById("dayCount").textContent = `DAY ${fmtInt(doneCount)} / ${fmtInt(TOTAL_DAYS)}`;
+        document.getElementById("daySub").textContent =
+          `${fmtInt(leftCount)} remaining • Level ${activeLevel.num} • Phase ${activePhaseNum}`;
         document.getElementById("masterBarFill").style.width = `${pct.toFixed(2)}%`;
 
-        // 5-Card Breakdown
-        document.getElementById("cardDaysVal").textContent = `${formatInt(doneCount)} / ${formatInt(TOTAL_DAYS)}`;
-        document.getElementById("cardDaysSub").textContent = `${formatInt(leftCount)} days left`;
+        const markBtn = document.getElementById("markTodayBtn");
+        if (completedDays[todayDay - 1]) {
+          markBtn.textContent = `${formatShortDate(todayDate)} Complete (Day ${fmtInt(todayDay)})`;
+          markBtn.disabled = true;
+        } else {
+          markBtn.textContent = `Mark ${formatShortDate(todayDate)} Complete (Day ${fmtInt(todayDay)})`;
+          markBtn.disabled = false;
+        }
 
-        document.getElementById("cardWeeksVal").textContent = `${weeksDone.toFixed(1)} / 600`;
-        document.getElementById("cardWeeksSub").textContent = `${weeksLeft.toFixed(1)} weeks left`;
+        // 5-Metric Strip
+        document.getElementById("mDaysVal").textContent = `${fmtInt(doneCount)} / ${fmtInt(TOTAL_DAYS)}`;
+        document.getElementById("mDaysSub").textContent = `Finish: ${formatFullDate(horizonDate)}`;
 
-        document.getElementById("cardMonthsVal").textContent = `${monthsDone.toFixed(1)} / 140`;
-        document.getElementById("cardMonthsSub").textContent = `${monthsLeft.toFixed(1)} months left`;
+        document.getElementById("mWeeksVal").textContent = `${weeksDone.toFixed(2)} / 600`;
+        document.getElementById("mWeeksSub").textContent = `${weeksLeft.toFixed(2)}w remaining`;
 
-        document.getElementById("cardPhasesVal").textContent = `${fullPhasesDone} / ${TOTAL_PHASES}`;
-        document.getElementById("cardPhasesSub").textContent = `Phase ${activePhaseNum}: ${phasePct.toFixed(1)}%`;
+        document.getElementById("mMonthsVal").textContent = `${monthsDone.toFixed(2)} / 140`;
+        document.getElementById("mMonthsSub").textContent = `${monthsLeft.toFixed(2)}m remaining`;
 
-        document.getElementById("cardLevelsVal").textContent = `${fullLevelsDone} / ${TOTAL_LEVELS}`;
-        document.getElementById("cardLevelsSub").textContent = `Active: Level ${activeLevel.num}`;
+        document.getElementById("mPhasesVal").textContent = `${fullPhasesDone} / ${TOTAL_PHASES}`;
+        document.getElementById("mPhasesSub").textContent = `P${activePhaseNum} ends ${formatFullDate(phaseEndDate)}`;
 
-        // 3-Column Intelligence
-        document.getElementById("intelDoneDays").textContent = formatInt(doneCount);
-        document.getElementById("intelDoneWM").textContent = `${weeksDone.toFixed(1)}w / ${monthsDone.toFixed(1)}m`;
-        document.getElementById("intelDonePL").textContent = `${fullPhasesDone} / ${fullLevelsDone}`;
-        document.getElementById("intelPhaseProg").textContent =
-          `${daysInCurrentPhaseDone} / ${DAYS_PER_PHASE} (${phasePct.toFixed(1)}%)`;
+        document.getElementById("mLevelsVal").textContent = `${fullLevelsDone} / ${TOTAL_LEVELS}`;
+        if (activeLevel.num < TOTAL_LEVELS) {
+          const nextLevel = LEVELS[activeLevel.num];
+          const nextLevelDate = addDays(start, nextLevel.start - 1);
+          document.getElementById("mLevelsSub").textContent = `L${nextLevel.num} unlocks ${formatFullDate(nextLevelDate)}`;
+        } else {
+          document.getElementById("mLevelsSub").textContent = "Max Level Active";
+        }
 
-        document.getElementById("intelActiveDay").textContent =
-          doneCount >= TOTAL_DAYS ? "Complete" : `Day ${formatInt(activeDay)}`;
-        document.getElementById("intelActiveLevel").textContent = `Level ${activeLevel.num} — ${activeLevel.name}`;
-        document.getElementById("intelActivePhase").textContent = `Phase ${activePhaseNum} of ${TOTAL_PHASES}`;
-        document.getElementById("intelPhaseLeft").textContent = `${daysLeftInPhase} days`;
+        // 3-Column Ledger
+        document.getElementById("lDoneDays").textContent = fmtInt(doneCount);
+        document.getElementById("lDoneWM").textContent = `${weeksDone.toFixed(2)}w / ${monthsDone.toFixed(2)}m`;
+        document.getElementById("lDonePL").textContent = `${fullPhasesDone} / ${fullLevelsDone}`;
+        document.getElementById("lConsistency").textContent =
+          `${consistencyPct.toFixed(1)}% (${elapsedChecked}/${elapsedTarget})`;
+
+        document.getElementById("lActiveDay").textContent = `Day ${fmtInt(todayDay)} (${formatFullDate(todayDate)})`;
+        document.getElementById("lActiveLevel").textContent = `Level ${activeLevel.num} — ${activeLevel.name}`;
+        document.getElementById("lActivePhase").textContent =
+          `Phase ${activePhaseNum} (${daysInPhaseDone}/${DAYS_PER_PHASE} • ${phasePct.toFixed(1)}%)`;
+        document.getElementById("lPhaseEnd").textContent = formatFullDate(phaseEndDate);
 
         if (activePhaseNum < TOTAL_PHASES) {
-          const nextPhaseStart = activePhaseNum * DAYS_PER_PHASE + 1;
-          document.getElementById("intelNextPhase").textContent =
-            `Phase ${activePhaseNum + 1} (Day ${formatInt(nextPhaseStart)})`;
-          document.getElementById("intelDaysToPhase").textContent = `${daysLeftInPhase} days`;
+          document.getElementById("lNextPhase").textContent =
+            `Phase ${activePhaseNum + 1} • ${formatFullDate(nextPhaseStartDate)}`;
         } else {
-          document.getElementById("intelNextPhase").textContent = "Final Phase";
-          document.getElementById("intelDaysToPhase").textContent = `${daysLeftInPhase} days`;
+          document.getElementById("lNextPhase").textContent = "Final Phase";
         }
 
         if (activeLevel.num < TOTAL_LEVELS) {
           const nextLevel = LEVELS[activeLevel.num];
+          const nextLevelDate = addDays(start, nextLevel.start - 1);
           const daysToLevel = Math.max(0, nextLevel.start - 1 - doneCount);
-          document.getElementById("intelNextLevel").textContent =
-            `Level ${nextLevel.num} (Day ${formatInt(nextLevel.start)})`;
-          document.getElementById("intelDaysToLevel").textContent = `${formatInt(daysToLevel)} days`;
+          document.getElementById("lNextLevel").textContent =
+            `Level ${nextLevel.num} • ${formatFullDate(nextLevelDate)}`;
+          document.getElementById("lDaysToLevel").textContent = `${fmtInt(daysToLevel)} days`;
         } else {
-          document.getElementById("intelNextLevel").textContent = "Max Level Reached";
-          document.getElementById("intelDaysToLevel").textContent = "0 days";
+          document.getElementById("lNextLevel").textContent = "Max Level Reached";
+          document.getElementById("lDaysToLevel").textContent = "0 days";
         }
+        document.getElementById("lHorizonDate").textContent = formatFullDate(horizonDate);
 
-        // Calendar
+        // 28-Day Real-Calendar Matrix
         const windowEnd = Math.min(TOTAL_DAYS, windowStart + WINDOW_SIZE - 1);
-        document.getElementById("calendarRange").textContent =
-          `Showing Days ${formatInt(windowStart)} – ${formatInt(windowEnd)} of ${formatInt(TOTAL_DAYS)}`;
+        const wStartDate = addDays(start, windowStart - 1);
+        const wEndDate = addDays(start, windowEnd - 1);
+        document.getElementById("matrixRange").textContent =
+          `Days ${fmtInt(windowStart)}–${fmtInt(windowEnd)} (${formatFullDate(wStartDate)} – ${formatFullDate(wEndDate)})`;
 
-        const grid = document.getElementById("calendarGrid");
+        const grid = document.getElementById("matrixGrid");
         grid.innerHTML = "";
         for (let d = windowStart; d <= windowEnd; d++) {
           const isChecked = completedDays[d - 1];
+          const isToday = d === todayDay;
+          const cellDate = addDays(start, d - 1);
+
           const btn = document.createElement("button");
           btn.type = "button";
-          btn.className = "day-cell" + (isChecked ? " checked" : "") + (d === activeDay && !isChecked ? " active-target" : "");
-          btn.setAttribute("aria-label", `Day ${d} ${isChecked ? "completed" : "incomplete"}`);
-          btn.innerHTML = `<span class="day-num">D${d}</span><span class="day-box">${isChecked ? "✓" : ""}</span>`;
+          btn.className = "day-cell" + (isChecked ? " checked" : "") + (isToday ? " is-today" : "");
+          btn.title = `${formatFullDate(cellDate)} — Day ${d}${isToday ? " (TODAY)" : ""}`;
+          btn.innerHTML =
+            `<span class="cell-date">${isToday ? "TODAY" : formatShortDate(cellDate)}</span>` +
+            `<span class="cell-day">D${d}</span>` +
+            `<span class="cell-dot"></span>`;
           btn.addEventListener("click", () => {
             completedDays[d - 1] = !completedDays[d - 1];
-            saveState(completedDays);
+            saveDays(completedDays);
             render();
           });
           grid.appendChild(btn);
         }
+
+        document.getElementById("startDateInput").value = startDateStr;
       }
 
-      document.getElementById("checkNextBtn").addEventListener("click", () => {
-        const nextDay = getNextActiveDay(completedDays);
-        if (nextDay <= TOTAL_DAYS && !completedDays[nextDay - 1]) {
-          completedDays[nextDay - 1] = true;
-          saveState(completedDays);
-          windowStart = getWindowStartForDay(getNextActiveDay(completedDays));
+      document.getElementById("markTodayBtn").addEventListener("click", () => {
+        const todayDay = getTodayDayNumber();
+        if (!completedDays[todayDay - 1]) {
+          completedDays[todayDay - 1] = true;
+          saveDays(completedDays);
+          windowStart = getWindowStartForDay(todayDay);
           render();
         }
       });
 
-      document.getElementById("prevWindowBtn").addEventListener("click", () => {
+      document.getElementById("prevBtn").addEventListener("click", () => {
         windowStart = Math.max(1, windowStart - WINDOW_SIZE);
         render();
       });
 
-      document.getElementById("nextWindowBtn").addEventListener("click", () => {
+      document.getElementById("nextBtn").addEventListener("click", () => {
         windowStart = Math.min(TOTAL_DAYS - WINDOW_SIZE + 1, windowStart + WINDOW_SIZE);
         render();
       });
 
-      document.getElementById("currentWindowBtn").addEventListener("click", () => {
-        windowStart = getWindowStartForDay(getNextActiveDay(completedDays));
+      document.getElementById("todayBtn").addEventListener("click", () => {
+        windowStart = getWindowStartForDay(getTodayDayNumber());
         render();
       });
 
-      document.getElementById("setDayBtn").addEventListener("click", () => {
-        const currentDone = completedDays.reduce((acc, v) => acc + (v ? 1 : 0), 0);
-        const input = window.prompt(`Set completed days (1–${TOTAL_DAYS}):`, String(currentDone));
-        if (input === null) return;
-        const parsed = parseInt(input.trim(), 10);
-        if (Number.isNaN(parsed) || parsed < 0 || parsed > TOTAL_DAYS) {
-          window.alert(`Please enter a valid number between 0 and ${TOTAL_DAYS}.`);
-          return;
+      document.getElementById("toggleUtilityBtn").addEventListener("click", () => {
+        document.getElementById("utilityDrawer").classList.toggle("open");
+      });
+
+      document.getElementById("applyStartDateBtn").addEventListener("click", () => {
+        const val = document.getElementById("startDateInput").value;
+        if (/^\d{4}-\d{2}-\d{2}$/.test(val)) {
+          startDateStr = val;
+          saveStartDateStr(val);
+          windowStart = getWindowStartForDay(getTodayDayNumber());
+          render();
+          updateClock();
         }
-        completedDays = completedDays.map((_, idx) => idx < parsed);
-        saveState(completedDays);
-        windowStart = getWindowStartForDay(getNextActiveDay(completedDays));
-        render();
+      });
+
+      document.getElementById("exportJsonBtn").addEventListener("click", () => {
+        const payload = JSON.stringify({ startDate: startDateStr, days: completedDays });
+        const box = document.getElementById("jsonBox");
+        box.value = payload;
+        if (navigator.clipboard) {
+          navigator.clipboard.writeText(payload).catch(() => {});
+        }
+      });
+
+      document.getElementById("importJsonBtn").addEventListener("click", () => {
+        const raw = document.getElementById("jsonBox").value.trim();
+        if (!raw) return;
+        try {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.days) && parsed.days.length === TOTAL_DAYS) {
+            completedDays = parsed.days.map(Boolean);
+            saveDays(completedDays);
+            if (parsed.startDate && /^\d{4}-\d{2}-\d{2}$/.test(parsed.startDate)) {
+              startDateStr = parsed.startDate;
+              saveStartDateStr(startDateStr);
+            }
+            windowStart = getWindowStartForDay(getTodayDayNumber());
+            render();
+            updateClock();
+          }
+        } catch (e) {
+          window.alert("Invalid JSON payload.");
+        }
       });
 
       render();
+      updateClock();
+      setInterval(updateClock, 1000);
     })();
   </script>
 </body>
