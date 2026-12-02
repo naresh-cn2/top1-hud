@@ -1,0 +1,9 @@
+{
+  "name": "top1-hud",
+  "version": "2.0.0",
+  "description": "PROJECT TOP 1 — 4,200-Day Executive Command HUD & Live Notion Control Center",
+  "private": true,
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

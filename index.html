@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PROJECT TOP 1 — 4,200-Day Executive Command HUD</title>
+  <title>PROJECT TOP 1 — Live Notion Control Center</title>
   <style>
     :root {
       --bg-outer: #191919;
@@ -13,20 +13,16 @@
       --border-strong: #3A3A3A;
       --text-primary: #EDEDED;
       --text-muted: #8A8F98;
-      --text-dim: #5E636B;
       --emerald: #10B981;
       --emerald-dim: rgba(16, 185, 129, 0.14);
       --blue: #3B82F6;
-      --blue-dim: rgba(59, 130, 246, 0.14);
+      --amber: #D97706;
+      --amber-dim: rgba(217, 119, 6, 0.14);
       --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
       --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     }
 
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
 
     html, body {
       background-color: var(--bg-outer);
@@ -36,14 +32,7 @@
       -webkit-font-smoothing: antialiased;
     }
 
-    body {
-      padding: 16px;
-    }
-
-    .mono {
-      font-family: var(--font-mono);
-      font-variant-numeric: tabular-nums;
-    }
+    body { padding: 16px; }
 
     .hud {
       max-width: 1120px;
@@ -57,6 +46,68 @@
       background: var(--bg-card);
       border: 1px solid var(--border);
       border-radius: 8px;
+    }
+
+    /* STATUS BAR */
+    .status-banner {
+      padding: 10px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      background: var(--bg-elevated);
+    }
+
+    .status-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 0.72rem;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--amber);
+    }
+
+    .status-dot.live {
+      background: var(--emerald);
+    }
+
+    .status-reason {
+      font-size: 0.74rem;
+      color: var(--text-muted);
+    }
+
+    .status-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn-ghost {
+      appearance: none;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .btn-ghost:hover {
+      border-color: var(--border-strong);
+      background: #2C2C2C;
     }
 
     /* TOP TELEMETRY HEADER */
@@ -85,18 +136,8 @@
       justify-content: center;
     }
 
-    .ring-svg {
-      width: 78px;
-      height: 78px;
-      transform: rotate(-90deg);
-    }
-
-    .ring-bg {
-      fill: none;
-      stroke: #2B2B2B;
-      stroke-width: 5;
-    }
-
+    .ring-svg { width: 78px; height: 78px; transform: rotate(-90deg); }
+    .ring-bg { fill: none; stroke: #2B2B2B; stroke-width: 5; }
     .ring-fg {
       fill: none;
       stroke: var(--blue);
@@ -111,7 +152,6 @@
       font-variant-numeric: tabular-nums;
       font-size: 0.85rem;
       font-weight: 600;
-      color: var(--text-primary);
     }
 
     .header-meta {
@@ -125,7 +165,7 @@
     .eyebrow-row {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
       flex-wrap: wrap;
     }
 
@@ -146,7 +186,6 @@
       border-radius: 4px;
       background: var(--bg-elevated);
       border: 1px solid var(--border);
-      color: var(--text-primary);
     }
 
     .badge-emerald {
@@ -167,8 +206,6 @@
       font-variant-numeric: tabular-nums;
       font-size: 1.4rem;
       font-weight: 700;
-      letter-spacing: -0.02em;
-      color: var(--text-primary);
     }
 
     .day-sub {
@@ -213,8 +250,6 @@
       font-variant-numeric: tabular-nums;
       font-size: 0.8rem;
       font-weight: 600;
-      color: var(--text-primary);
-      letter-spacing: 0.03em;
     }
 
     .countdown-text {
@@ -236,7 +271,6 @@
     .countdown-fill {
       height: 100%;
       background: var(--text-muted);
-      transition: width 1s linear;
     }
 
     .btn-primary {
@@ -250,7 +284,6 @@
       padding: 8px 14px;
       border-radius: 6px;
       cursor: pointer;
-      transition: background 0.12s ease, border-color 0.12s ease;
     }
 
     .btn-primary:hover:not(:disabled) {
@@ -259,7 +292,7 @@
     }
 
     .btn-primary:disabled {
-      opacity: 0.45;
+      opacity: 0.5;
       cursor: not-allowed;
     }
 
@@ -278,9 +311,7 @@
       gap: 4px;
     }
 
-    .metric-cell:last-child {
-      border-right: none;
-    }
+    .metric-cell:last-child { border-right: none; }
 
     .metric-label {
       font-size: 0.68rem;
@@ -295,7 +326,6 @@
       font-variant-numeric: tabular-nums;
       font-size: 1.08rem;
       font-weight: 700;
-      color: var(--text-primary);
     }
 
     .metric-sub {
@@ -310,11 +340,6 @@
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 12px;
-    }
-
-    .ledger-card {
-      display: flex;
-      flex-direction: column;
     }
 
     .ledger-head {
@@ -344,239 +369,88 @@
       font-size: 0.78rem;
     }
 
-    .ledger-key {
-      color: var(--text-muted);
-    }
+    .ledger-key { color: var(--text-muted); }
 
     .ledger-val {
       font-family: var(--font-mono);
       font-variant-numeric: tabular-nums;
       font-weight: 600;
-      color: var(--text-primary);
       text-align: right;
     }
 
-    .ledger-val.emerald {
-      color: var(--emerald);
-    }
+    .ledger-val.emerald { color: var(--emerald); }
 
-    /* 28-DAY REAL-CALENDAR MATRIX */
-    .matrix-card {
-      display: flex;
-      flex-direction: column;
-    }
-
-    .matrix-head {
-      background: var(--bg-elevated);
-      border-bottom: 1px solid var(--border);
-      padding: 10px 16px;
-      border-radius: 8px 8px 0 0;
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
-    }
-
-    .matrix-title-group {
-      display: flex;
-      align-items: baseline;
-      gap: 12px;
-      flex-wrap: wrap;
-    }
-
-    .matrix-title {
-      font-size: 0.72rem;
-      font-weight: 700;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      color: var(--text-primary);
-    }
-
-    .matrix-range {
-      font-family: var(--font-mono);
-      font-variant-numeric: tabular-nums;
-      font-size: 0.72rem;
-      color: var(--text-muted);
-    }
-
-    .matrix-controls {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-    }
-
-    .btn-ghost {
-      appearance: none;
-      background: var(--bg-card);
-      border: 1px solid var(--border);
-      color: var(--text-primary);
-      font-family: var(--font-sans);
-      font-size: 0.72rem;
-      font-weight: 600;
-      padding: 5px 10px;
-      border-radius: 6px;
-      cursor: pointer;
-      transition: border-color 0.12s ease, background 0.12s ease;
-    }
-
-    .btn-ghost:hover {
-      border-color: var(--border-strong);
-      background: #2C2C2C;
-    }
-
-    .matrix-grid {
-      padding: 14px 16px;
-      display: grid;
-      grid-template-columns: repeat(14, minmax(0, 1fr));
-      gap: 6px;
-    }
-
-    .day-cell {
-      appearance: none;
-      background: var(--bg-outer);
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 7px 4px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 3px;
-      cursor: pointer;
-      color: var(--text-muted);
-      transition: border-color 0.12s ease, background 0.12s ease;
-    }
-
-    .day-cell:hover {
-      border-color: var(--border-strong);
-      background: #222222;
-    }
-
-    .day-cell.checked {
-      background: rgba(16, 185, 129, 0.08);
-      border-color: rgba(16, 185, 129, 0.35);
-      color: var(--text-primary);
-    }
-
-    .day-cell.is-today {
-      border-color: var(--blue);
-      box-shadow: inset 0 0 0 1px rgba(59, 130, 246, 0.35);
-    }
-
-    .cell-date {
-      font-family: var(--font-mono);
-      font-variant-numeric: tabular-nums;
-      font-size: 0.64rem;
-      font-weight: 600;
-      color: var(--text-muted);
-      white-space: nowrap;
-    }
-
-    .day-cell.is-today .cell-date {
-      color: var(--blue);
-    }
-
-    .cell-day {
-      font-family: var(--font-mono);
-      font-variant-numeric: tabular-nums;
-      font-size: 0.72rem;
-      font-weight: 700;
-      color: var(--text-primary);
-    }
-
-    .cell-dot {
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      background: #333333;
-      margin-top: 2px;
-    }
-
-    .day-cell.checked .cell-dot {
-      background: var(--emerald);
-    }
-
-    .day-cell.is-today:not(.checked) .cell-dot {
-      background: var(--blue);
-    }
-
-    /* UTILITY DRAWER (START DATE / BACKUP JSON) */
-    .utility-drawer {
-      border-top: 1px solid var(--border);
-      padding: 12px 16px;
-      background: var(--bg-elevated);
-      display: none;
-      flex-direction: column;
-      gap: 10px;
-      border-radius: 0 0 8px 8px;
-    }
-
-    .utility-drawer.open {
-      display: flex;
-    }
-
-    .utility-row {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 10px;
-      font-size: 0.76rem;
-      color: var(--text-muted);
-    }
-
-    .input-dark {
-      background: var(--bg-outer);
-      border: 1px solid var(--border);
-      color: var(--text-primary);
-      font-family: var(--font-mono);
-      font-size: 0.75rem;
-      padding: 5px 8px;
-      border-radius: 5px;
-    }
-
-    .textarea-dark {
+    /* LIVE WORKSPACE FEED */
+    .feed-table {
       width: 100%;
-      min-height: 64px;
-      background: var(--bg-outer);
-      border: 1px solid var(--border);
-      color: var(--text-primary);
+      border-collapse: collapse;
+      font-size: 0.78rem;
+    }
+
+    .feed-table th, .feed-table td {
+      padding: 10px 14px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .feed-table th {
+      font-size: 0.68rem;
+      font-weight: 600;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .feed-table tr:last-child td { border-bottom: none; }
+
+    .feed-status {
       font-family: var(--font-mono);
       font-size: 0.7rem;
-      padding: 8px;
-      border-radius: 5px;
-      resize: vertical;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+    }
+
+    .feed-status.done {
+      color: var(--emerald);
+      border-color: rgba(16, 185, 129, 0.35);
+      background: var(--emerald-dim);
+    }
+
+    .feed-time {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      color: var(--text-muted);
+      text-align: right;
     }
 
     @media (max-width: 900px) {
-      .telemetry-header {
-        grid-template-columns: 1fr;
-      }
-      .header-right {
-        align-items: flex-start;
-      }
-      .clock-block {
-        text-align: left;
-      }
-      .countdown-track {
-        margin-left: 0;
-      }
-      .metrics-strip {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-      }
-      .metric-cell {
-        border-bottom: 1px solid var(--border);
-      }
-      .ledger-grid {
-        grid-template-columns: 1fr;
-      }
-      .matrix-grid {
-        grid-template-columns: repeat(7, minmax(0, 1fr));
-      }
+      .telemetry-header { grid-template-columns: 1fr; }
+      .header-right { align-items: flex-start; }
+      .clock-block { text-align: left; }
+      .countdown-track { margin-left: 0; }
+      .metrics-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .metric-cell { border-bottom: 1px solid var(--border); }
+      .ledger-grid { grid-template-columns: 1fr; }
     }
   </style>
 </head>
 <body>
   <main class="hud">
+    <!-- LIVE CONNECTION BANNER -->
+    <section class="card status-banner" aria-label="Notion Connection Status">
+      <div class="status-left">
+        <span id="statusDot" class="status-dot"></span>
+        <span id="statusText">CONNECTING TO NOTION...</span>
+        <span id="statusReason" class="status-reason"></span>
+      </div>
+      <div class="status-actions">
+        <span id="lastSyncText" class="status-reason"></span>
+        <button id="syncNowBtn" class="btn-ghost" type="button">Sync Now</button>
+      </div>
+    </section>
+
     <!-- TOP TELEMETRY HEADER -->
     <section class="card telemetry-header" aria-label="Telemetry Header">
       <div class="header-left">
@@ -590,7 +464,7 @@
 
         <div class="header-meta">
           <div class="eyebrow-row">
-            <span class="eyebrow">PROJECT TOP 1 — 4,200-DAY COMMAND HUD</span>
+            <span class="eyebrow">PROJECT TOP 1 — LIVE NOTION CONTROL CENTER</span>
             <span id="streakBadge" class="badge badge-emerald">STREAK: 84D</span>
             <span id="consistencyBadge" class="badge">CONSISTENCY: 100.0%</span>
           </div>
@@ -606,13 +480,13 @@
 
       <div class="header-right">
         <div class="clock-block">
-          <div id="liveClock" class="live-clock">DEC 03, 2026 • 00:00:00</div>
+          <div id="liveClock" class="live-clock">DEC 03, 2026 • 00:00:00 IST</div>
           <div id="countdownText" class="countdown-text">23h 59m remaining to lock in Day 85</div>
           <div class="countdown-track">
             <div id="countdownFill" class="countdown-fill" style="width: 100%;"></div>
           </div>
         </div>
-        <button id="markTodayBtn" class="btn-primary" type="button">Mark Dec 3 Complete (Day 85)</button>
+        <button id="checkTodayBtn" class="btn-primary" type="button">Check Today in Notion</button>
       </div>
     </section>
 
@@ -647,7 +521,7 @@
 
     <!-- 3-COLUMN EXECUTION LEDGER -->
     <section class="ledger-grid" aria-label="Execution Ledger">
-      <article class="card ledger-card">
+      <article class="card">
         <div class="ledger-head">COMPLETED</div>
         <div class="ledger-body">
           <div class="ledger-row">
@@ -655,7 +529,7 @@
             <span id="lDoneDays" class="ledger-val emerald">84</span>
           </div>
           <div class="ledger-row">
-            <span class="ledger-key">Elapsed Weeks / Months</span>
+            <span class="ledger-key">Weeks / Months</span>
             <span id="lDoneWM" class="ledger-val">12.00w / 2.80m</span>
           </div>
           <div class="ledger-row">
@@ -664,17 +538,17 @@
           </div>
           <div class="ledger-row">
             <span class="ledger-key">Execution Consistency</span>
-            <span id="lConsistency" class="ledger-val emerald">100.0% (84/84)</span>
+            <span id="lConsistency" class="ledger-val emerald">100.0%</span>
           </div>
         </div>
       </article>
 
-      <article class="card ledger-card">
+      <article class="card">
         <div class="ledger-head">ACTIVE SPRINT</div>
         <div class="ledger-body">
           <div class="ledger-row">
             <span class="ledger-key">Today's Target</span>
-            <span id="lActiveDay" class="ledger-val">Day 85 (Dec 3, 2026)</span>
+            <span id="lActiveDay" class="ledger-val">Day 85</span>
           </div>
           <div class="ledger-row">
             <span class="ledger-key">Active Level</span>
@@ -682,16 +556,16 @@
           </div>
           <div class="ledger-row">
             <span class="ledger-key">Active Phase</span>
-            <span id="lActivePhase" class="ledger-val">Phase 1 (84/168 • 50.0%)</span>
+            <span id="lActivePhase" class="ledger-val">Phase 1 (50.0%)</span>
           </div>
           <div class="ledger-row">
-            <span class="ledger-key">Phase 1 Completion</span>
-            <span id="lPhaseEnd" class="ledger-val">Feb 24, 2027</span>
+            <span class="ledger-key">Notion Tasks (Done / Open)</span>
+            <span id="lTaskCounts" class="ledger-val">0 / 0</span>
           </div>
         </div>
       </article>
 
-      <article class="card ledger-card">
+      <article class="card">
         <div class="ledger-head">UPCOMING MILESTONE</div>
         <div class="ledger-body">
           <div class="ledger-row">
@@ -714,399 +588,200 @@
       </article>
     </section>
 
-    <!-- 28-DAY REAL-CALENDAR MATRIX -->
-    <section class="card matrix-card" aria-label="28-Day Real-Calendar Matrix">
-      <div class="matrix-head">
-        <div class="matrix-title-group">
-          <span class="matrix-title">28-DAY EXECUTION MATRIX</span>
-          <span id="matrixRange" class="matrix-range">Days 71 – 98</span>
-        </div>
-        <div class="matrix-controls">
-          <button id="prevBtn" class="btn-ghost" type="button">Prev</button>
-          <button id="todayBtn" class="btn-ghost" type="button">Today</button>
-          <button id="nextBtn" class="btn-ghost" type="button">Next</button>
-          <button id="toggleUtilityBtn" class="btn-ghost" type="button">Backup / Restore JSON</button>
-        </div>
-      </div>
-
-      <div id="matrixGrid" class="matrix-grid"></div>
-
-      <div id="utilityDrawer" class="utility-drawer">
-        <div class="utility-row">
-          <label for="startDateInput">Program Start Date (Day 1):</label>
-          <input id="startDateInput" class="input-dark" type="date" />
-          <button id="applyStartDateBtn" class="btn-ghost" type="button">Update Start Date</button>
-        </div>
-        <div class="utility-row">
-          <span>Export / Import State JSON:</span>
-          <button id="exportJsonBtn" class="btn-ghost" type="button">Copy Export JSON</button>
-          <button id="importJsonBtn" class="btn-ghost" type="button">Import JSON</button>
-        </div>
-        <textarea id="jsonBox" class="textarea-dark" placeholder="Paste exported JSON here to restore..."></textarea>
-      </div>
+    <!-- LIVE SYNCED NOTION PAGES & TASKS LEDGER -->
+    <section class="card" aria-label="Live Synced Notion Pages & Tasks Ledger">
+      <div class="ledger-head">LIVE WORKSPACE FEED (RECENT NOTION PAGES & TASKS)</div>
+      <table class="feed-table">
+        <thead>
+          <tr>
+            <th>Page / Task</th>
+            <th>Status</th>
+            <th style="text-align: right;">Last Updated</th>
+          </tr>
+        </thead>
+        <tbody id="feedBody">
+          <tr>
+            <td colspan="3" style="color: var(--text-muted);">Awaiting Notion sync...</td>
+          </tr>
+        </tbody>
+      </table>
     </section>
   </main>
 
   <script>
     (function () {
-      const TOTAL_DAYS = 4200;
-      const DAYS_PER_PHASE = 168;
-      const TOTAL_PHASES = 25;
-      const DAYS_PER_LEVEL = 840;
-      const TOTAL_LEVELS = 5;
-      const WINDOW_SIZE = 28;
-      const STORAGE_KEY = "top1_master_hud_v2";
-      const START_DATE_KEY = "top1_start_date_v1";
-      const DEFAULT_START_DATE = "2026-09-10"; // Day 1 = Sep 10, 2026 -> Dec 3, 2026 = Day 85
-
-      const LEVELS = [
-        { num: 1, name: "Beginner", start: 1, end: 840 },
-        { num: 2, name: "Intermediate", start: 841, end: 1680 },
-        { num: 3, name: "Advanced", start: 1681, end: 2520 },
-        { num: 4, name: "Professional", start: 2521, end: 3360 },
-        { num: 5, name: "Top 1 Mastery", start: 3361, end: 4200 }
-      ];
-
-      const MONTHS_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-      const MONTHS_UPPER = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
-
-      function parseLocalDate(isoStr) {
-        const [y, m, d] = isoStr.split("-").map(Number);
-        return new Date(y, m - 1, d, 0, 0, 0, 0);
-      }
-
-      function addDays(baseDate, offset) {
-        const d = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate() + offset);
-        return d;
-      }
-
-      function formatShortDate(date) {
-        return `${MONTHS_SHORT[date.getMonth()]} ${date.getDate()}`;
-      }
-
-      function formatFullDate(date) {
-        return `${MONTHS_SHORT[date.getMonth()]} ${date.getDate()}, ${date.getFullYear()}`;
-      }
-
-      function loadStartDateStr() {
-        try {
-          const saved = localStorage.getItem(START_DATE_KEY);
-          if (saved && /^\d{4}-\d{2}-\d{2}$/.test(saved)) return saved;
-        } catch (e) {}
-        return DEFAULT_START_DATE;
-      }
-
-      function saveStartDateStr(str) {
-        try {
-          localStorage.setItem(START_DATE_KEY, str);
-        } catch (e) {}
-      }
-
-      function buildInitialDays() {
-        const arr = new Array(TOTAL_DAYS).fill(false);
-        for (let i = 0; i < 84; i++) arr[i] = true;
-        return arr;
-      }
-
-      function loadDays() {
-        try {
-          const raw = localStorage.getItem(STORAGE_KEY);
-          if (!raw) return buildInitialDays();
-          const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed) && parsed.length === TOTAL_DAYS) {
-            return parsed.map(Boolean);
-          }
-        } catch (e) {}
-        return buildInitialDays();
-      }
-
-      function saveDays(days) {
-        try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(days));
-        } catch (e) {}
-      }
-
-      let startDateStr = loadStartDateStr();
-      let completedDays = loadDays();
-
-      function getTodayDayNumber() {
-        const now = new Date();
-        const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-        const start = parseLocalDate(startDateStr);
-        const diffDays = Math.floor((todayMidnight - start) / 86400000) + 1;
-        return Math.max(1, Math.min(TOTAL_DAYS, diffDays));
-      }
-
-      function getWindowStartForDay(day) {
-        const centered = day - Math.floor(WINDOW_SIZE / 2);
-        return Math.max(1, Math.min(TOTAL_DAYS - WINDOW_SIZE + 1, centered));
-      }
-
-      let windowStart = getWindowStartForDay(getTodayDayNumber());
-
       const ringFg = document.getElementById("ringFg");
       const ringRadius = 34;
       const ringCircumference = 2 * Math.PI * ringRadius;
       ringFg.style.strokeDasharray = `${ringCircumference} ${ringCircumference}`;
 
+      let latestData = null;
+
       function fmtInt(n) {
-        return n.toLocaleString("en-US");
+        return Number(n).toLocaleString("en-US");
       }
 
-      function computeStreak(days) {
-        let s = 0;
-        for (let i = 0; i < days.length; i++) {
-          if (days[i]) s++;
-          else break;
-        }
-        return s;
-      }
-
-      function updateClock() {
+      function updateLocalISTClock() {
         const now = new Date();
-        const mon = MONTHS_UPPER[now.getMonth()];
-        const dd = String(now.getDate()).padStart(2, "0");
-        const yyyy = now.getFullYear();
-        const hh = String(now.getHours()).padStart(2, "0");
-        const mm = String(now.getMinutes()).padStart(2, "0");
-        const ss = String(now.getSeconds()).padStart(2, "0");
-        document.getElementById("liveClock").textContent = `${mon} ${dd}, ${yyyy} • ${hh}:${mm}:${ss}`;
+        const istStr = now.toLocaleString("en-US", {
+          timeZone: "Asia/Kolkata",
+          month: "short",
+          day: "2-digit",
+          year: "numeric",
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit",
+          hour12: false
+        });
+        document.getElementById("liveClock").textContent = `${istStr.toUpperCase()} IST`;
 
-        const endOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 0, 0);
-        const msLeft = Math.max(0, endOfDay - now);
-        const totalSecLeft = Math.floor(msLeft / 1000);
-        const hrsLeft = Math.floor(totalSecLeft / 3600);
-        const minsLeft = Math.floor((totalSecLeft % 3600) / 60);
-        const todayDay = getTodayDayNumber();
-
+        const istNow = new Date(now.toLocaleString("en-US", { timeZone: "Asia/Kolkata" }));
+        const endOfDay = new Date(istNow.getFullYear(), istNow.getMonth(), istNow.getDate() + 1, 0, 0, 0, 0);
+        const msLeft = Math.max(0, endOfDay - istNow);
+        const totalSec = Math.floor(msLeft / 1000);
+        const hrs = Math.floor(totalSec / 3600);
+        const mins = Math.floor((totalSec % 3600) / 60);
+        const targetDay = latestData ? latestData.todayDay : 85;
         document.getElementById("countdownText").textContent =
-          `${hrsLeft}h ${String(minsLeft).padStart(2, "0")}m remaining to lock in Day ${fmtInt(todayDay)}`;
-        const pctRemaining = (msLeft / 86400000) * 100;
-        document.getElementById("countdownFill").style.width = `${pctRemaining.toFixed(2)}%`;
+          `${hrs}h ${String(mins).padStart(2, "0")}m remaining to lock in Day ${fmtInt(targetDay)}`;
+        document.getElementById("countdownFill").style.width = `${((msLeft / 86400000) * 100).toFixed(2)}%`;
       }
 
-      function render() {
-        const start = parseLocalDate(startDateStr);
-        const todayDay = getTodayDayNumber();
-        const todayDate = addDays(start, todayDay - 1);
+      function renderTelemetry(data) {
+        latestData = data;
+        const m = data.metrics;
+        const a = data.active;
+        const n = data.next;
 
-        const doneCount = completedDays.reduce((acc, v) => acc + (v ? 1 : 0), 0);
-        const leftCount = TOTAL_DAYS - doneCount;
-        const pct = (doneCount / TOTAL_DAYS) * 100;
-        const weeksDone = doneCount / 7;
-        const weeksLeft = leftCount / 7;
-        const monthsDone = doneCount / 30;
-        const monthsLeft = leftCount / 30;
-        const streak = computeStreak(completedDays);
+        const dot = document.getElementById("statusDot");
+        const statusText = document.getElementById("statusText");
+        const statusReason = document.getElementById("statusReason");
 
-        // Elapsed days up to yesterday (or today if today is checked)
-        const elapsedTarget = Math.max(1, todayDay - (completedDays[todayDay - 1] ? 0 : 1));
-        let elapsedChecked = 0;
-        for (let i = 0; i < elapsedTarget; i++) {
-          if (completedDays[i]) elapsedChecked++;
+        if (data.connected) {
+          dot.classList.add("live");
+          statusText.textContent = "LIVE • NOTION CONNECTED";
+          statusReason.textContent = "";
+        } else {
+          dot.classList.remove("live");
+          statusText.textContent = "OFFLINE • AWAITING NOTION TOKEN";
+          statusReason.textContent = data.reason ? `(${data.reason})` : "";
         }
-        const consistencyPct = (elapsedChecked / elapsedTarget) * 100;
 
-        const activeDay = Math.min(TOTAL_DAYS, todayDay);
-        const activeLevelIdx = Math.min(TOTAL_LEVELS - 1, Math.floor((activeDay - 1) / DAYS_PER_LEVEL));
-        const activeLevel = LEVELS[activeLevelIdx];
-        const fullLevelsDone = Math.floor(doneCount / DAYS_PER_LEVEL);
+        document.getElementById("lastSyncText").textContent =
+          `Synced ${new Date(data.syncedAt).toLocaleTimeString("en-US", { hour12: false })}`;
 
-        const activePhaseNum = Math.min(TOTAL_PHASES, Math.floor((activeDay - 1) / DAYS_PER_PHASE) + 1);
-        const fullPhasesDone = Math.floor(doneCount / DAYS_PER_PHASE);
-        const phaseStartDay = (activePhaseNum - 1) * DAYS_PER_PHASE + 1;
-        const phaseEndDay = activePhaseNum * DAYS_PER_PHASE;
-
-        let daysInPhaseDone = 0;
-        for (let d = phaseStartDay; d <= phaseEndDay; d++) {
-          if (completedDays[d - 1]) daysInPhaseDone++;
-        }
-        const phasePct = (daysInPhaseDone / DAYS_PER_PHASE) * 100;
-
-        const phaseEndDate = addDays(start, phaseEndDay - 1);
-        const nextPhaseStartDate = addDays(start, phaseEndDay);
-        const horizonDate = addDays(start, TOTAL_DAYS - 1);
-
-        // Ring & Header
-        ringFg.style.strokeDashoffset = ringCircumference - (pct / 100) * ringCircumference;
-        document.getElementById("ringPct").textContent = `${pct.toFixed(2)}%`;
-        document.getElementById("streakBadge").textContent = `STREAK: ${fmtInt(streak)}D`;
-        document.getElementById("consistencyBadge").textContent = `CONSISTENCY: ${consistencyPct.toFixed(1)}%`;
-        document.getElementById("dayCount").textContent = `DAY ${fmtInt(doneCount)} / ${fmtInt(TOTAL_DAYS)}`;
+        ringFg.style.strokeDashoffset = ringCircumference - (m.pct / 100) * ringCircumference;
+        document.getElementById("ringPct").textContent = `${m.pct.toFixed(2)}%`;
+        document.getElementById("streakBadge").textContent = `STREAK: ${fmtInt(m.streak)}D`;
+        document.getElementById("consistencyBadge").textContent = `CONSISTENCY: ${m.consistencyPct.toFixed(1)}%`;
+        document.getElementById("dayCount").textContent = `DAY ${fmtInt(m.doneDays)} / 4,200`;
         document.getElementById("daySub").textContent =
-          `${fmtInt(leftCount)} remaining • Level ${activeLevel.num} • Phase ${activePhaseNum}`;
-        document.getElementById("masterBarFill").style.width = `${pct.toFixed(2)}%`;
+          `${fmtInt(m.leftDays)} remaining • Level ${a.levelNum} • Phase ${a.phaseNum}`;
+        document.getElementById("masterBarFill").style.width = `${m.pct.toFixed(2)}%`;
 
-        const markBtn = document.getElementById("markTodayBtn");
-        if (completedDays[todayDay - 1]) {
-          markBtn.textContent = `${formatShortDate(todayDate)} Complete (Day ${fmtInt(todayDay)})`;
-          markBtn.disabled = true;
-        } else {
-          markBtn.textContent = `Mark ${formatShortDate(todayDate)} Complete (Day ${fmtInt(todayDay)})`;
-          markBtn.disabled = false;
-        }
+        document.getElementById("checkTodayBtn").textContent =
+          `Check Day ${fmtInt(data.todayDay)} (${data.todayDate})`;
 
-        // 5-Metric Strip
-        document.getElementById("mDaysVal").textContent = `${fmtInt(doneCount)} / ${fmtInt(TOTAL_DAYS)}`;
-        document.getElementById("mDaysSub").textContent = `Finish: ${formatFullDate(horizonDate)}`;
+        document.getElementById("mDaysVal").textContent = `${fmtInt(m.doneDays)} / 4,200`;
+        document.getElementById("mDaysSub").textContent = `Finish: ${n.horizonDate}`;
+        document.getElementById("mWeeksVal").textContent = `${m.weeksDone.toFixed(2)} / 600`;
+        document.getElementById("mWeeksSub").textContent = `${m.weeksLeft.toFixed(2)}w remaining`;
+        document.getElementById("mMonthsVal").textContent = `${m.monthsDone.toFixed(2)} / 140`;
+        document.getElementById("mMonthsSub").textContent = `${m.monthsLeft.toFixed(2)}m remaining`;
+        document.getElementById("mPhasesVal").textContent = `${m.fullPhasesDone} / ${m.totalPhases}`;
+        document.getElementById("mPhasesSub").textContent = `P${a.phaseNum} ends ${a.phaseEndDate}`;
+        document.getElementById("mLevelsVal").textContent = `${m.fullLevelsDone} / ${m.totalLevels}`;
+        document.getElementById("mLevelsSub").textContent = n.levelNum
+          ? `L${n.levelNum} unlocks ${n.levelUnlockDate}`
+          : "Max Level Active";
 
-        document.getElementById("mWeeksVal").textContent = `${weeksDone.toFixed(2)} / 600`;
-        document.getElementById("mWeeksSub").textContent = `${weeksLeft.toFixed(2)}w remaining`;
+        document.getElementById("lDoneDays").textContent = fmtInt(m.doneDays);
+        document.getElementById("lDoneWM").textContent = `${m.weeksDone.toFixed(2)}w / ${m.monthsDone.toFixed(2)}m`;
+        document.getElementById("lDonePL").textContent = `${m.fullPhasesDone} / ${m.fullLevelsDone}`;
+        document.getElementById("lConsistency").textContent = `${m.consistencyPct.toFixed(1)}%`;
 
-        document.getElementById("mMonthsVal").textContent = `${monthsDone.toFixed(2)} / 140`;
-        document.getElementById("mMonthsSub").textContent = `${monthsLeft.toFixed(2)}m remaining`;
-
-        document.getElementById("mPhasesVal").textContent = `${fullPhasesDone} / ${TOTAL_PHASES}`;
-        document.getElementById("mPhasesSub").textContent = `P${activePhaseNum} ends ${formatFullDate(phaseEndDate)}`;
-
-        document.getElementById("mLevelsVal").textContent = `${fullLevelsDone} / ${TOTAL_LEVELS}`;
-        if (activeLevel.num < TOTAL_LEVELS) {
-          const nextLevel = LEVELS[activeLevel.num];
-          const nextLevelDate = addDays(start, nextLevel.start - 1);
-          document.getElementById("mLevelsSub").textContent = `L${nextLevel.num} unlocks ${formatFullDate(nextLevelDate)}`;
-        } else {
-          document.getElementById("mLevelsSub").textContent = "Max Level Active";
-        }
-
-        // 3-Column Ledger
-        document.getElementById("lDoneDays").textContent = fmtInt(doneCount);
-        document.getElementById("lDoneWM").textContent = `${weeksDone.toFixed(2)}w / ${monthsDone.toFixed(2)}m`;
-        document.getElementById("lDonePL").textContent = `${fullPhasesDone} / ${fullLevelsDone}`;
-        document.getElementById("lConsistency").textContent =
-          `${consistencyPct.toFixed(1)}% (${elapsedChecked}/${elapsedTarget})`;
-
-        document.getElementById("lActiveDay").textContent = `Day ${fmtInt(todayDay)} (${formatFullDate(todayDate)})`;
-        document.getElementById("lActiveLevel").textContent = `Level ${activeLevel.num} — ${activeLevel.name}`;
+        document.getElementById("lActiveDay").textContent = `Day ${fmtInt(a.day)} (${data.todayDate})`;
+        document.getElementById("lActiveLevel").textContent = `Level ${a.levelNum} — ${a.levelName}`;
         document.getElementById("lActivePhase").textContent =
-          `Phase ${activePhaseNum} (${daysInPhaseDone}/${DAYS_PER_PHASE} • ${phasePct.toFixed(1)}%)`;
-        document.getElementById("lPhaseEnd").textContent = formatFullDate(phaseEndDate);
+          `Phase ${a.phaseNum} (${a.daysInPhaseDone}/${a.daysPerPhase} • ${a.phasePct.toFixed(1)}%)`;
+        document.getElementById("lTaskCounts").textContent = `${a.checkedTasks} / ${a.uncheckedTasks}`;
 
-        if (activePhaseNum < TOTAL_PHASES) {
-          document.getElementById("lNextPhase").textContent =
-            `Phase ${activePhaseNum + 1} • ${formatFullDate(nextPhaseStartDate)}`;
+        document.getElementById("lNextPhase").textContent = n.phaseNum
+          ? `Phase ${n.phaseNum} • ${n.phaseStartDate}`
+          : "Final Phase";
+        document.getElementById("lNextLevel").textContent = n.levelNum
+          ? `Level ${n.levelNum} • ${n.levelUnlockDate}`
+          : "Max Level Reached";
+        document.getElementById("lDaysToLevel").textContent = `${fmtInt(n.daysToNextLevel)} days`;
+        document.getElementById("lHorizonDate").textContent = n.horizonDate;
+
+        const feedBody = document.getElementById("feedBody");
+        if (!data.feed || data.feed.length === 0) {
+          feedBody.innerHTML = `<tr><td colspan="3" style="color: var(--text-muted);">${
+            data.connected ? "No recent Notion pages found under root page." : "Connect NOTION_TOKEN & NOTION_ROOT_PAGE_ID in Vercel to stream live workspace updates."
+          }</td></tr>`;
         } else {
-          document.getElementById("lNextPhase").textContent = "Final Phase";
+          feedBody.innerHTML = data.feed
+            .map((item) => {
+              const isDone = String(item.status).toLowerCase() === "done";
+              const ts = new Date(item.updatedAt).toLocaleString("en-US", {
+                month: "short",
+                day: "numeric",
+                hour: "2-digit",
+                minute: "2-digit",
+                hour12: false
+              });
+              return `<tr>
+                <td>${item.title}</td>
+                <td><span class="feed-status ${isDone ? "done" : ""}">${item.status}</span></td>
+                <td class="feed-time">${ts}</td>
+              </tr>`;
+            })
+            .join("");
         }
-
-        if (activeLevel.num < TOTAL_LEVELS) {
-          const nextLevel = LEVELS[activeLevel.num];
-          const nextLevelDate = addDays(start, nextLevel.start - 1);
-          const daysToLevel = Math.max(0, nextLevel.start - 1 - doneCount);
-          document.getElementById("lNextLevel").textContent =
-            `Level ${nextLevel.num} • ${formatFullDate(nextLevelDate)}`;
-          document.getElementById("lDaysToLevel").textContent = `${fmtInt(daysToLevel)} days`;
-        } else {
-          document.getElementById("lNextLevel").textContent = "Max Level Reached";
-          document.getElementById("lDaysToLevel").textContent = "0 days";
-        }
-        document.getElementById("lHorizonDate").textContent = formatFullDate(horizonDate);
-
-        // 28-Day Real-Calendar Matrix
-        const windowEnd = Math.min(TOTAL_DAYS, windowStart + WINDOW_SIZE - 1);
-        const wStartDate = addDays(start, windowStart - 1);
-        const wEndDate = addDays(start, windowEnd - 1);
-        document.getElementById("matrixRange").textContent =
-          `Days ${fmtInt(windowStart)}–${fmtInt(windowEnd)} (${formatFullDate(wStartDate)} – ${formatFullDate(wEndDate)})`;
-
-        const grid = document.getElementById("matrixGrid");
-        grid.innerHTML = "";
-        for (let d = windowStart; d <= windowEnd; d++) {
-          const isChecked = completedDays[d - 1];
-          const isToday = d === todayDay;
-          const cellDate = addDays(start, d - 1);
-
-          const btn = document.createElement("button");
-          btn.type = "button";
-          btn.className = "day-cell" + (isChecked ? " checked" : "") + (isToday ? " is-today" : "");
-          btn.title = `${formatFullDate(cellDate)} — Day ${d}${isToday ? " (TODAY)" : ""}`;
-          btn.innerHTML =
-            `<span class="cell-date">${isToday ? "TODAY" : formatShortDate(cellDate)}</span>` +
-            `<span class="cell-day">D${d}</span>` +
-            `<span class="cell-dot"></span>`;
-          btn.addEventListener("click", () => {
-            completedDays[d - 1] = !completedDays[d - 1];
-            saveDays(completedDays);
-            render();
-          });
-          grid.appendChild(btn);
-        }
-
-        document.getElementById("startDateInput").value = startDateStr;
       }
 
-      document.getElementById("markTodayBtn").addEventListener("click", () => {
-        const todayDay = getTodayDayNumber();
-        if (!completedDays[todayDay - 1]) {
-          completedDays[todayDay - 1] = true;
-          saveDays(completedDays);
-          windowStart = getWindowStartForDay(todayDay);
-          render();
-        }
-      });
-
-      document.getElementById("prevBtn").addEventListener("click", () => {
-        windowStart = Math.max(1, windowStart - WINDOW_SIZE);
-        render();
-      });
-
-      document.getElementById("nextBtn").addEventListener("click", () => {
-        windowStart = Math.min(TOTAL_DAYS - WINDOW_SIZE + 1, windowStart + WINDOW_SIZE);
-        render();
-      });
-
-      document.getElementById("todayBtn").addEventListener("click", () => {
-        windowStart = getWindowStartForDay(getTodayDayNumber());
-        render();
-      });
-
-      document.getElementById("toggleUtilityBtn").addEventListener("click", () => {
-        document.getElementById("utilityDrawer").classList.toggle("open");
-      });
-
-      document.getElementById("applyStartDateBtn").addEventListener("click", () => {
-        const val = document.getElementById("startDateInput").value;
-        if (/^\d{4}-\d{2}-\d{2}$/.test(val)) {
-          startDateStr = val;
-          saveStartDateStr(val);
-          windowStart = getWindowStartForDay(getTodayDayNumber());
-          render();
-          updateClock();
-        }
-      });
-
-      document.getElementById("exportJsonBtn").addEventListener("click", () => {
-        const payload = JSON.stringify({ startDate: startDateStr, days: completedDays });
-        const box = document.getElementById("jsonBox");
-        box.value = payload;
-        if (navigator.clipboard) {
-          navigator.clipboard.writeText(payload).catch(() => {});
-        }
-      });
-
-      document.getElementById("importJsonBtn").addEventListener("click", () => {
-        const raw = document.getElementById("jsonBox").value.trim();
-        if (!raw) return;
+      async function fetchTelemetry() {
         try {
-          const parsed = JSON.parse(raw);
-          if (parsed && Array.isArray(parsed.days) && parsed.days.length === TOTAL_DAYS) {
-            completedDays = parsed.days.map(Boolean);
-            saveDays(completedDays);
-            if (parsed.startDate && /^\d{4}-\d{2}-\d{2}$/.test(parsed.startDate)) {
-              startDateStr = parsed.startDate;
-              saveStartDateStr(startDateStr);
-            }
-            windowStart = getWindowStartForDay(getTodayDayNumber());
-            render();
-            updateClock();
+          const res = await fetch("/api/telemetry", { cache: "no-store" });
+          const data = await res.json();
+          renderTelemetry(data);
+        } catch (err) {
+          document.getElementById("statusText").textContent = "SYNC ERROR";
+        }
+      }
+
+      document.getElementById("syncNowBtn").addEventListener("click", fetchTelemetry);
+
+      document.getElementById("checkTodayBtn").addEventListener("click", async () => {
+        const btn = document.getElementById("checkTodayBtn");
+        btn.disabled = true;
+        try {
+          const res = await fetch("/api/checkin", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              day: latestData ? latestData.todayDay : 85,
+              date: latestData ? latestData.todayDate : "Dec 3, 2026"
+            })
+          });
+          const result = await res.json();
+          if (!result.ok) {
+            window.alert(result.error || "Unable to write to Notion.");
+          } else {
+            await fetchTelemetry();
           }
         } catch (e) {
-          window.alert("Invalid JSON payload.");
+          window.alert("Network error while checking in.");
+        } finally {
+          btn.disabled = false;
         }
       });
 
-      render();
-      updateClock();
-      setInterval(updateClock, 1000);
+      fetchTelemetry();
+      setInterval(fetchTelemetry, 30000);
+      updateLocalISTClock();
+      setInterval(updateLocalISTClock, 1000);
     })();
   </script>
 </body>
