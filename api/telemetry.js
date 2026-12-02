@@ -178,41 +178,102 @@ function extractStatus(page) {
   return "Active";
 }
 
+async function discoverWorkspace(token) {
+  const searchRes = await notionFetch("/search", token, {
+    method: "POST",
+    body: { page_size: 100 }
+  });
+  const results = searchRes.results || [];
+  const pages = results.filter((r) => r.object === "page");
+  const databases = results.filter((r) => r.object === "database");
+
+  let primaryPage =
+    pages.find((p) => /project\s*top\s*1\s*-\s*zero/i.test(extractTitle(p))) ||
+    pages.find((p) => /project\s*top\s*1/i.test(extractTitle(p))) ||
+    pages[0] ||
+    null;
+
+  return { pages, databases, primaryPage };
+}
+
 module.exports = async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store, max-age=0");
 
   const token = process.env.NOTION_TOKEN;
   const rootPageId = normalizeNotionId(process.env.NOTION_ROOT_PAGE_ID);
 
-  if (!token || !rootPageId) {
+  if (!token) {
     return res.status(400).json({
       ...buildTelemetryPayload({
         connected: false,
-        reason: "Awaiting NOTION_TOKEN and NOTION_ROOT_PAGE_ID environment variables",
+        reason: "Awaiting NOTION_TOKEN environment variable",
         doneDays: BASELINE_DAYS,
         taskCounts: { checked: 0, unchecked: 0 },
         feed: []
       }),
-      error: "Missing NOTION_TOKEN or NOTION_ROOT_PAGE_ID"
+      error: "Missing NOTION_TOKEN"
     });
   }
 
   try {
-    const [, rootChildren] = await Promise.all([
-      notionFetch(`/pages/${rootPageId}`, token).catch(() => null),
-      notionFetch(`/blocks/${rootPageId}/children?page_size=100`, token)
-    ]);
-    const blocks = rootChildren.results || [];
+    let blocks = [];
+    let discoveredPages = [];
+    let discoveredDbs = [];
+    let usedSearchFallback = false;
+
+    if (rootPageId) {
+      try {
+        const [, rootChildren] = await Promise.all([
+          notionFetch(`/pages/${rootPageId}`, token).catch(() => null),
+          notionFetch(`/blocks/${rootPageId}/children?page_size=100`, token)
+        ]);
+        blocks = rootChildren.results || [];
+      } catch (err) {
+        if (!String(err.message).includes("404") && !String(err.message).includes("object_not_found")) {
+          throw err;
+        }
+        usedSearchFallback = true;
+      }
+    } else {
+      usedSearchFallback = true;
+    }
+
+    if (usedSearchFallback) {
+      const ws = await discoverWorkspace(token);
+      if (!ws.primaryPage && ws.pages.length === 0) {
+        return res.status(200).json(
+          buildTelemetryPayload({
+            connected: false,
+            reason: "No pages shared with this Notion integration yet",
+            doneDays: BASELINE_DAYS,
+            taskCounts: { checked: 0, unchecked: 0 },
+            feed: []
+          })
+        );
+      }
+      discoveredPages = ws.pages;
+      discoveredDbs = ws.databases;
+      if (ws.primaryPage) {
+        const rootChildren = await notionFetch(`/blocks/${ws.primaryPage.id}/children?page_size=100`, token).catch(() => ({ results: [] }));
+        blocks = rootChildren.results || [];
+      }
+    }
 
     const childPageIds = [];
-    const childDbIds = [];
+    const childDbIds = discoveredDbs.map((d) => d.id);
     let checkedTodos = 0;
     let uncheckedTodos = 0;
 
+    for (const p of discoveredPages) {
+      childPageIds.push({ id: p.id, title: extractTitle(p), last_edited_time: p.last_edited_time });
+    }
+
     for (const b of blocks) {
-      if (b.type === "child_page") childPageIds.push({ id: b.id, title: b.child_page.title, last_edited_time: b.last_edited_time });
-      else if (b.type === "child_database") childDbIds.push(b.id);
-      else if (b.type === "to_do") {
+      if (b.type === "child_page" && !childPageIds.some((p) => p.id === b.id)) {
+        childPageIds.push({ id: b.id, title: b.child_page.title, last_edited_time: b.last_edited_time });
+      } else if (b.type === "child_database" && !childDbIds.includes(b.id)) {
+        childDbIds.push(b.id);
+      } else if (b.type === "to_do") {
         if (b.to_do && b.to_do.checked) checkedTodos++;
         else uncheckedTodos++;
       }
