@@ -39,7 +39,7 @@ async function discoverPrimaryPageId(token) {
   return primary ? primary.id : "";
 }
 
-async function appendTodo(pageId, token, day, dateLabel) {
+async function appendTodo(pageId, token, day) {
   return fetch(`${NOTION_API}/blocks/${pageId}/children`, {
     method: "PATCH",
     headers: {
@@ -56,7 +56,7 @@ async function appendTodo(pageId, token, day, dateLabel) {
             rich_text: [
               {
                 type: "text",
-                text: { content: `Day ${day} — Completed via Control Center (${dateLabel})` }
+                text: { content: `Day ${day} — Completed` }
               }
             ],
             checked: true
@@ -84,17 +84,16 @@ module.exports = async function handler(req, res) {
 
   try {
     const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : req.body || {};
-    const day = body.day || "Today";
-    const dateLabel = body.date || new Date().toLocaleDateString("en-US", { timeZone: "Asia/Kolkata" });
+    const day = body.day || 85;
 
-    let notionRes = targetPageId ? await appendTodo(targetPageId, token, day, dateLabel) : { ok: false, status: 404 };
+    let notionRes = targetPageId ? await appendTodo(targetPageId, token, day) : { ok: false, status: 404 };
 
     if (notionRes.status === 404) {
       targetPageId = await discoverPrimaryPageId(token);
       if (!targetPageId) {
         return res.status(404).json({ ok: false, error: "No shared Notion pages found for check-in." });
       }
-      notionRes = await appendTodo(targetPageId, token, day, dateLabel);
+      notionRes = await appendTodo(targetPageId, token, day);
     }
 
     if (!notionRes.ok) {
@@ -102,7 +101,7 @@ module.exports = async function handler(req, res) {
       return res.status(notionRes.status).json({ ok: false, error: errText.slice(0, 200) });
     }
 
-    return res.status(200).json({ ok: true, day, date: dateLabel, pageId: targetPageId });
+    return res.status(200).json({ ok: true, day, pageId: targetPageId });
   } catch (err) {
     return res.status(500).json({ ok: false, error: err.message || "Check-in failed" });
   }

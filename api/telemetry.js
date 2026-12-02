@@ -24,84 +24,40 @@ const LEVELS = [
   { num: 5, name: "Top 1 Mastery", start: 3361, end: 4200 }
 ];
 
-function getISTClock() {
-  const now = new Date();
-  const istStr = now.toLocaleString("en-US", { timeZone: "Asia/Kolkata" });
-  const ist = new Date(istStr);
-  const endOfDay = new Date(ist.getFullYear(), ist.getMonth(), ist.getDate() + 1, 0, 0, 0, 0);
-  const msLeft = Math.max(0, endOfDay - ist);
-  const start = new Date(2026, 8, 10, 0, 0, 0, 0); // Sep 10, 2026
-  const todayMidnight = new Date(ist.getFullYear(), ist.getMonth(), ist.getDate());
-  const todayDay = Math.max(1, Math.min(TOTAL_DAYS, Math.floor((todayMidnight - start) / 86400000) + 1));
-
-  return {
-    iso: now.toISOString(),
-    istFormatted: ist.toLocaleString("en-US", {
-      month: "short",
-      day: "2-digit",
-      year: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit",
-      hour12: false
-    }),
-    msLeft,
-    todayDay
-  };
-}
-
-function addDaysISO(baseIso, offset) {
-  const [y, m, d] = baseIso.split("-").map(Number);
-  const dt = new Date(Date.UTC(y, m - 1, d + offset));
-  return dt.toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-    timeZone: "UTC"
-  });
-}
-
 function buildTelemetryPayload({ connected, reason, doneDays, activeLevelOverride, activePhaseOverride, taskCounts, feed }) {
-  const clock = getISTClock();
   const clampedDone = Math.max(0, Math.min(TOTAL_DAYS, doneDays));
   const leftDays = TOTAL_DAYS - clampedDone;
   const pct = (clampedDone / TOTAL_DAYS) * 100;
 
-  const activeDay = clock.todayDay;
-  const activeLevelNum = activeLevelOverride || Math.min(TOTAL_LEVELS, Math.floor((activeDay - 1) / DAYS_PER_LEVEL) + 1);
+  const nextDay = Math.min(TOTAL_DAYS, clampedDone + 1);
+  const activeLevelNum = activeLevelOverride || Math.min(TOTAL_LEVELS, Math.floor((nextDay - 1) / DAYS_PER_LEVEL) + 1);
   const activeLevel = LEVELS[activeLevelNum - 1];
-  const activePhaseNum = activePhaseOverride || Math.min(TOTAL_PHASES, Math.floor((activeDay - 1) / DAYS_PER_PHASE) + 1);
+  const activePhaseNum = activePhaseOverride || Math.min(TOTAL_PHASES, Math.floor((nextDay - 1) / DAYS_PER_PHASE) + 1);
 
   const fullLevelsDone = Math.floor(clampedDone / DAYS_PER_LEVEL);
   const fullPhasesDone = Math.floor(clampedDone / DAYS_PER_PHASE);
   const phaseStartDay = (activePhaseNum - 1) * DAYS_PER_PHASE + 1;
-  const phaseEndDay = activePhaseNum * DAYS_PER_PHASE;
   const daysInPhaseDone = Math.max(0, Math.min(DAYS_PER_PHASE, clampedDone - (phaseStartDay - 1)));
   const phasePct = (daysInPhaseDone / DAYS_PER_PHASE) * 100;
 
-  const elapsedTarget = Math.max(1, activeDay - 1);
-  const consistencyPct = Math.min(100, (clampedDone / elapsedTarget) * 100);
+  const levelStartDay = (activeLevelNum - 1) * DAYS_PER_LEVEL + 1;
+  const daysInLevelDone = Math.max(0, Math.min(DAYS_PER_LEVEL, clampedDone - (levelStartDay - 1)));
 
-  const nextPhaseDate = activePhaseNum < TOTAL_PHASES ? addDaysISO(START_DATE_ISO, phaseEndDay) : null;
-  const phaseEndDate = addDaysISO(START_DATE_ISO, phaseEndDay - 1);
+  const nextPhaseStartDay = activePhaseNum < TOTAL_PHASES ? activePhaseNum * DAYS_PER_PHASE + 1 : null;
+  const daysToNextPhase = nextPhaseStartDay ? Math.max(0, nextPhaseStartDay - 1 - clampedDone) : 0;
+
   const nextLevel = activeLevelNum < TOTAL_LEVELS ? LEVELS[activeLevelNum] : null;
-  const nextLevelDate = nextLevel ? addDaysISO(START_DATE_ISO, nextLevel.start - 1) : null;
-  const horizonDate = addDaysISO(START_DATE_ISO, TOTAL_DAYS - 1);
+  const daysToNextLevel = nextLevel ? Math.max(0, nextLevel.start - 1 - clampedDone) : 0;
 
   return {
     connected,
     reason: reason || null,
-    syncedAt: clock.iso,
-    istClock: clock.istFormatted,
-    msLeftToday: clock.msLeft,
-    todayDay: activeDay,
-    todayDate: addDaysISO(START_DATE_ISO, activeDay - 1),
+    nextDay,
     metrics: {
       doneDays: clampedDone,
       leftDays,
       pct: Number(pct.toFixed(2)),
       streak: clampedDone,
-      consistencyPct: Number(consistencyPct.toFixed(1)),
       weeksDone: Number((clampedDone / 7).toFixed(2)),
       weeksLeft: Number((leftDays / 7).toFixed(2)),
       monthsDone: Number((clampedDone / 30).toFixed(2)),
@@ -112,25 +68,26 @@ function buildTelemetryPayload({ connected, reason, doneDays, activeLevelOverrid
       totalLevels: TOTAL_LEVELS
     },
     active: {
-      day: activeDay,
+      day: nextDay,
       levelNum: activeLevel.num,
       levelName: activeLevel.name,
+      daysInLevelDone,
+      daysPerLevel: DAYS_PER_LEVEL,
       phaseNum: activePhaseNum,
       daysInPhaseDone,
       daysPerPhase: DAYS_PER_PHASE,
       phasePct: Number(phasePct.toFixed(1)),
-      phaseEndDate,
       checkedTasks: taskCounts.checked,
       uncheckedTasks: taskCounts.unchecked
     },
     next: {
       phaseNum: activePhaseNum < TOTAL_PHASES ? activePhaseNum + 1 : null,
-      phaseStartDate: nextPhaseDate,
+      phaseStartDay: nextPhaseStartDay,
+      daysToNextPhase,
       levelNum: nextLevel ? nextLevel.num : null,
       levelName: nextLevel ? nextLevel.name : null,
-      levelUnlockDate: nextLevelDate,
-      daysToNextLevel: nextLevel ? Math.max(0, nextLevel.start - 1 - clampedDone) : 0,
-      horizonDate
+      levelStartDay: nextLevel ? nextLevel.start : null,
+      daysToNextLevel
     },
     feed: feed || []
   };

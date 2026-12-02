@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PROJECT TOP 1 — Live Notion Control Center</title>
+  <title>PROJECT TOP 1 — 4,200-Day Control Center</title>
   <style>
     :root {
       --bg-outer: #191919;
@@ -17,7 +17,6 @@
       --emerald-dim: rgba(16, 185, 129, 0.14);
       --blue: #3B82F6;
       --amber: #D97706;
-      --amber-dim: rgba(217, 119, 6, 0.14);
       --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
       --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     }
@@ -77,19 +76,11 @@
       background: var(--amber);
     }
 
-    .status-dot.live {
-      background: var(--emerald);
-    }
+    .status-dot.live { background: var(--emerald); }
 
     .status-reason {
       font-size: 0.74rem;
       color: var(--text-muted);
-    }
-
-    .status-actions {
-      display: flex;
-      align-items: center;
-      gap: 8px;
     }
 
     .btn-ghost {
@@ -231,57 +222,15 @@
       transition: width 0.35s ease;
     }
 
-    .header-right {
-      display: flex;
-      flex-direction: column;
-      align-items: flex-end;
-      gap: 10px;
-    }
-
-    .clock-block {
-      text-align: right;
-      display: flex;
-      flex-direction: column;
-      gap: 3px;
-    }
-
-    .live-clock {
-      font-family: var(--font-mono);
-      font-variant-numeric: tabular-nums;
-      font-size: 0.8rem;
-      font-weight: 600;
-    }
-
-    .countdown-text {
-      font-family: var(--font-mono);
-      font-variant-numeric: tabular-nums;
-      font-size: 0.72rem;
-      color: var(--text-muted);
-    }
-
-    .countdown-track {
-      width: 220px;
-      height: 3px;
-      background: #2B2B2B;
-      border-radius: 2px;
-      overflow: hidden;
-      margin-left: auto;
-    }
-
-    .countdown-fill {
-      height: 100%;
-      background: var(--text-muted);
-    }
-
     .btn-primary {
       appearance: none;
       background: var(--bg-elevated);
       border: 1px solid var(--border-strong);
       color: var(--text-primary);
       font-family: var(--font-sans);
-      font-size: 0.8rem;
+      font-size: 0.82rem;
       font-weight: 600;
-      padding: 8px 14px;
+      padding: 10px 16px;
       border-radius: 6px;
       cursor: pointer;
     }
@@ -418,18 +367,8 @@
       background: var(--emerald-dim);
     }
 
-    .feed-time {
-      font-family: var(--font-mono);
-      font-variant-numeric: tabular-nums;
-      color: var(--text-muted);
-      text-align: right;
-    }
-
     @media (max-width: 900px) {
       .telemetry-header { grid-template-columns: 1fr; }
-      .header-right { align-items: flex-start; }
-      .clock-block { text-align: left; }
-      .countdown-track { margin-left: 0; }
       .metrics-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .metric-cell { border-bottom: 1px solid var(--border); }
       .ledger-grid { grid-template-columns: 1fr; }
@@ -445,10 +384,7 @@
         <span id="statusText">CONNECTING TO NOTION...</span>
         <span id="statusReason" class="status-reason"></span>
       </div>
-      <div class="status-actions">
-        <span id="lastSyncText" class="status-reason"></span>
-        <button id="syncNowBtn" class="btn-ghost" type="button">Sync Now</button>
-      </div>
+      <button id="syncNowBtn" class="btn-ghost" type="button">Sync Now</button>
     </section>
 
     <!-- TOP TELEMETRY HEADER -->
@@ -464,9 +400,8 @@
 
         <div class="header-meta">
           <div class="eyebrow-row">
-            <span class="eyebrow">PROJECT TOP 1 — LIVE NOTION CONTROL CENTER</span>
+            <span class="eyebrow">PROJECT TOP 1 — SELF-PACED CONTROL CENTER</span>
             <span id="streakBadge" class="badge badge-emerald">STREAK: 84D</span>
-            <span id="consistencyBadge" class="badge">CONSISTENCY: 100.0%</span>
           </div>
           <div class="day-headline">
             <span id="dayCount" class="day-count">DAY 84 / 4,200</span>
@@ -478,15 +413,8 @@
         </div>
       </div>
 
-      <div class="header-right">
-        <div class="clock-block">
-          <div id="liveClock" class="live-clock">DEC 03, 2026 • 00:00:00 IST</div>
-          <div id="countdownText" class="countdown-text">23h 59m remaining to lock in Day 85</div>
-          <div class="countdown-track">
-            <div id="countdownFill" class="countdown-fill" style="width: 100%;"></div>
-          </div>
-        </div>
-        <button id="checkTodayBtn" class="btn-primary" type="button">Check Today in Notion</button>
+      <div>
+        <button id="completeDayBtn" class="btn-primary" type="button">Complete Day 85</button>
       </div>
     </section>
 
@@ -495,27 +423,27 @@
       <div class="metric-cell">
         <div class="metric-label">DAYS</div>
         <div id="mDaysVal" class="metric-value">84 / 4,200</div>
-        <div id="mDaysSub" class="metric-sub">Finish: Mar 11, 2038</div>
+        <div id="mDaysSub" class="metric-sub">4,116 days remaining</div>
       </div>
       <div class="metric-cell">
         <div class="metric-label">WEEKS</div>
         <div id="mWeeksVal" class="metric-value">12.00 / 600</div>
-        <div id="mWeeksSub" class="metric-sub">588.00w remaining</div>
+        <div id="mWeeksSub" class="metric-sub">588.00 weeks remaining</div>
       </div>
       <div class="metric-cell">
         <div class="metric-label">MONTHS (30D)</div>
         <div id="mMonthsVal" class="metric-value">2.80 / 140</div>
-        <div id="mMonthsSub" class="metric-sub">137.20m remaining</div>
+        <div id="mMonthsSub" class="metric-sub">137.20 months remaining</div>
       </div>
       <div class="metric-cell">
         <div class="metric-label">PHASES (25)</div>
         <div id="mPhasesVal" class="metric-value">0 / 25</div>
-        <div id="mPhasesSub" class="metric-sub">P1 ends Feb 24, 2027</div>
+        <div id="mPhasesSub" class="metric-sub">Phase 1: 84 / 168 days</div>
       </div>
       <div class="metric-cell">
         <div class="metric-label">LEVELS (5)</div>
         <div id="mLevelsVal" class="metric-value">0 / 5</div>
-        <div id="mLevelsSub" class="metric-sub">L2 unlocks Dec 28, 2028</div>
+        <div id="mLevelsSub" class="metric-sub">Level 1: 84 / 840 days</div>
       </div>
     </section>
 
@@ -537,18 +465,18 @@
             <span id="lDonePL" class="ledger-val">0 / 0</span>
           </div>
           <div class="ledger-row">
-            <span class="ledger-key">Execution Consistency</span>
-            <span id="lConsistency" class="ledger-val emerald">100.0%</span>
+            <span class="ledger-key">Total Progress</span>
+            <span id="lTotalPct" class="ledger-val emerald">2.00%</span>
           </div>
         </div>
       </article>
 
       <article class="card">
-        <div class="ledger-head">ACTIVE SPRINT</div>
+        <div class="ledger-head">CURRENTLY ACTIVE</div>
         <div class="ledger-body">
           <div class="ledger-row">
-            <span class="ledger-key">Today's Target</span>
-            <span id="lActiveDay" class="ledger-val">Day 85</span>
+            <span class="ledger-key">Next Day</span>
+            <span id="lNextDay" class="ledger-val">Day 85</span>
           </div>
           <div class="ledger-row">
             <span class="ledger-key">Active Level</span>
@@ -556,7 +484,7 @@
           </div>
           <div class="ledger-row">
             <span class="ledger-key">Active Phase</span>
-            <span id="lActivePhase" class="ledger-val">Phase 1 (50.0%)</span>
+            <span id="lActivePhase" class="ledger-val">Phase 1 of 25 • 50.0%</span>
           </div>
           <div class="ledger-row">
             <span class="ledger-key">Notion Tasks (Done / Open)</span>
@@ -566,23 +494,23 @@
       </article>
 
       <article class="card">
-        <div class="ledger-head">UPCOMING MILESTONE</div>
+        <div class="ledger-head">WHAT IS NEXT</div>
         <div class="ledger-body">
           <div class="ledger-row">
             <span class="ledger-key">Next Phase</span>
-            <span id="lNextPhase" class="ledger-val">Phase 2 • Feb 25, 2027</span>
+            <span id="lNextPhase" class="ledger-val">Phase 2 • Starts at Day 169</span>
           </div>
           <div class="ledger-row">
-            <span class="ledger-key">Next Level Unlock</span>
-            <span id="lNextLevel" class="ledger-val">Level 2 • Dec 28, 2028</span>
+            <span class="ledger-key">Days to Next Phase</span>
+            <span id="lDaysToPhase" class="ledger-val">84 days</span>
+          </div>
+          <div class="ledger-row">
+            <span class="ledger-key">Next Level</span>
+            <span id="lNextLevel" class="ledger-val">Level 2 • Starts at Day 841</span>
           </div>
           <div class="ledger-row">
             <span class="ledger-key">Days to Next Level</span>
             <span id="lDaysToLevel" class="ledger-val">756 days</span>
-          </div>
-          <div class="ledger-row">
-            <span class="ledger-key">Day 4,200 Horizon</span>
-            <span id="lHorizonDate" class="ledger-val">Mar 11, 2038</span>
           </div>
         </div>
       </article>
@@ -590,18 +518,17 @@
 
     <!-- LIVE SYNCED NOTION PAGES & TASKS LEDGER -->
     <section class="card" aria-label="Live Synced Notion Pages & Tasks Ledger">
-      <div class="ledger-head">LIVE WORKSPACE FEED (RECENT NOTION PAGES & TASKS)</div>
+      <div class="ledger-head">LIVE WORKSPACE FEED (NOTION PAGES & TASKS)</div>
       <table class="feed-table">
         <thead>
           <tr>
             <th>Page / Task</th>
-            <th>Status</th>
-            <th style="text-align: right;">Last Updated</th>
+            <th style="text-align: right;">Status</th>
           </tr>
         </thead>
         <tbody id="feedBody">
           <tr>
-            <td colspan="3" style="color: var(--text-muted);">Awaiting Notion sync...</td>
+            <td colspan="2" style="color: var(--text-muted);">Awaiting Notion sync...</td>
           </tr>
         </tbody>
       </table>
@@ -619,32 +546,6 @@
 
       function fmtInt(n) {
         return Number(n).toLocaleString("en-US");
-      }
-
-      function updateLocalISTClock() {
-        const now = new Date();
-        const istStr = now.toLocaleString("en-US", {
-          timeZone: "Asia/Kolkata",
-          month: "short",
-          day: "2-digit",
-          year: "numeric",
-          hour: "2-digit",
-          minute: "2-digit",
-          second: "2-digit",
-          hour12: false
-        });
-        document.getElementById("liveClock").textContent = `${istStr.toUpperCase()} IST`;
-
-        const istNow = new Date(now.toLocaleString("en-US", { timeZone: "Asia/Kolkata" }));
-        const endOfDay = new Date(istNow.getFullYear(), istNow.getMonth(), istNow.getDate() + 1, 0, 0, 0, 0);
-        const msLeft = Math.max(0, endOfDay - istNow);
-        const totalSec = Math.floor(msLeft / 1000);
-        const hrs = Math.floor(totalSec / 3600);
-        const mins = Math.floor((totalSec % 3600) / 60);
-        const targetDay = latestData ? latestData.todayDay : 85;
-        document.getElementById("countdownText").textContent =
-          `${hrs}h ${String(mins).padStart(2, "0")}m remaining to lock in Day ${fmtInt(targetDay)}`;
-        document.getElementById("countdownFill").style.width = `${((msLeft / 86400000) * 100).toFixed(2)}%`;
       }
 
       function renderTelemetry(data) {
@@ -667,74 +568,65 @@
           statusReason.textContent = data.reason ? `(${data.reason})` : "";
         }
 
-        document.getElementById("lastSyncText").textContent =
-          `Synced ${new Date(data.syncedAt).toLocaleTimeString("en-US", { hour12: false })}`;
-
         ringFg.style.strokeDashoffset = ringCircumference - (m.pct / 100) * ringCircumference;
         document.getElementById("ringPct").textContent = `${m.pct.toFixed(2)}%`;
         document.getElementById("streakBadge").textContent = `STREAK: ${fmtInt(m.streak)}D`;
-        document.getElementById("consistencyBadge").textContent = `CONSISTENCY: ${m.consistencyPct.toFixed(1)}%`;
         document.getElementById("dayCount").textContent = `DAY ${fmtInt(m.doneDays)} / 4,200`;
         document.getElementById("daySub").textContent =
           `${fmtInt(m.leftDays)} remaining • Level ${a.levelNum} • Phase ${a.phaseNum}`;
         document.getElementById("masterBarFill").style.width = `${m.pct.toFixed(2)}%`;
 
-        document.getElementById("checkTodayBtn").textContent =
-          `Check Day ${fmtInt(data.todayDay)} (${data.todayDate})`;
+        const completeBtn = document.getElementById("completeDayBtn");
+        if (m.doneDays >= 4200) {
+          completeBtn.textContent = "4,200 Days Complete";
+          completeBtn.disabled = true;
+        } else {
+          completeBtn.textContent = `Complete Day ${fmtInt(data.nextDay)}`;
+          completeBtn.disabled = false;
+        }
 
         document.getElementById("mDaysVal").textContent = `${fmtInt(m.doneDays)} / 4,200`;
-        document.getElementById("mDaysSub").textContent = `Finish: ${n.horizonDate}`;
+        document.getElementById("mDaysSub").textContent = `${fmtInt(m.leftDays)} days remaining`;
         document.getElementById("mWeeksVal").textContent = `${m.weeksDone.toFixed(2)} / 600`;
-        document.getElementById("mWeeksSub").textContent = `${m.weeksLeft.toFixed(2)}w remaining`;
+        document.getElementById("mWeeksSub").textContent = `${m.weeksLeft.toFixed(2)} weeks remaining`;
         document.getElementById("mMonthsVal").textContent = `${m.monthsDone.toFixed(2)} / 140`;
-        document.getElementById("mMonthsSub").textContent = `${m.monthsLeft.toFixed(2)}m remaining`;
+        document.getElementById("mMonthsSub").textContent = `${m.monthsLeft.toFixed(2)} months remaining`;
         document.getElementById("mPhasesVal").textContent = `${m.fullPhasesDone} / ${m.totalPhases}`;
-        document.getElementById("mPhasesSub").textContent = `P${a.phaseNum} ends ${a.phaseEndDate}`;
+        document.getElementById("mPhasesSub").textContent = `Phase ${a.phaseNum}: ${a.daysInPhaseDone} / ${a.daysPerPhase} days`;
         document.getElementById("mLevelsVal").textContent = `${m.fullLevelsDone} / ${m.totalLevels}`;
-        document.getElementById("mLevelsSub").textContent = n.levelNum
-          ? `L${n.levelNum} unlocks ${n.levelUnlockDate}`
-          : "Max Level Active";
+        document.getElementById("mLevelsSub").textContent = `Level ${a.levelNum}: ${a.daysInLevelDone} / ${a.daysPerLevel} days`;
 
         document.getElementById("lDoneDays").textContent = fmtInt(m.doneDays);
         document.getElementById("lDoneWM").textContent = `${m.weeksDone.toFixed(2)}w / ${m.monthsDone.toFixed(2)}m`;
         document.getElementById("lDonePL").textContent = `${m.fullPhasesDone} / ${m.fullLevelsDone}`;
-        document.getElementById("lConsistency").textContent = `${m.consistencyPct.toFixed(1)}%`;
+        document.getElementById("lTotalPct").textContent = `${m.pct.toFixed(2)}%`;
 
-        document.getElementById("lActiveDay").textContent = `Day ${fmtInt(a.day)} (${data.todayDate})`;
+        document.getElementById("lNextDay").textContent = `Day ${fmtInt(a.day)}`;
         document.getElementById("lActiveLevel").textContent = `Level ${a.levelNum} — ${a.levelName}`;
-        document.getElementById("lActivePhase").textContent =
-          `Phase ${a.phaseNum} (${a.daysInPhaseDone}/${a.daysPerPhase} • ${a.phasePct.toFixed(1)}%)`;
+        document.getElementById("lActivePhase").textContent = `Phase ${a.phaseNum} of 25 • ${a.phasePct.toFixed(1)}%`;
         document.getElementById("lTaskCounts").textContent = `${a.checkedTasks} / ${a.uncheckedTasks}`;
 
         document.getElementById("lNextPhase").textContent = n.phaseNum
-          ? `Phase ${n.phaseNum} • ${n.phaseStartDate}`
+          ? `Phase ${n.phaseNum} • Starts at Day ${fmtInt(n.phaseStartDay)}`
           : "Final Phase";
+        document.getElementById("lDaysToPhase").textContent = `${fmtInt(n.daysToNextPhase)} days`;
         document.getElementById("lNextLevel").textContent = n.levelNum
-          ? `Level ${n.levelNum} • ${n.levelUnlockDate}`
+          ? `Level ${n.levelNum} • Starts at Day ${fmtInt(n.levelStartDay)}`
           : "Max Level Reached";
         document.getElementById("lDaysToLevel").textContent = `${fmtInt(n.daysToNextLevel)} days`;
-        document.getElementById("lHorizonDate").textContent = n.horizonDate;
 
         const feedBody = document.getElementById("feedBody");
         if (!data.feed || data.feed.length === 0) {
-          feedBody.innerHTML = `<tr><td colspan="3" style="color: var(--text-muted);">${
-            data.connected ? "No recent Notion pages found under root page." : "Connect NOTION_TOKEN & NOTION_ROOT_PAGE_ID in Vercel to stream live workspace updates."
+          feedBody.innerHTML = `<tr><td colspan="2" style="color: var(--text-muted);">${
+            data.connected ? "No Notion pages found." : "Connect NOTION_TOKEN in Vercel to stream live workspace updates."
           }</td></tr>`;
         } else {
           feedBody.innerHTML = data.feed
             .map((item) => {
               const isDone = String(item.status).toLowerCase() === "done";
-              const ts = new Date(item.updatedAt).toLocaleString("en-US", {
-                month: "short",
-                day: "numeric",
-                hour: "2-digit",
-                minute: "2-digit",
-                hour12: false
-              });
               return `<tr>
                 <td>${item.title}</td>
-                <td><span class="feed-status ${isDone ? "done" : ""}">${item.status}</span></td>
-                <td class="feed-time">${ts}</td>
+                <td style="text-align: right;"><span class="feed-status ${isDone ? "done" : ""}">${item.status}</span></td>
               </tr>`;
             })
             .join("");
@@ -753,16 +645,15 @@
 
       document.getElementById("syncNowBtn").addEventListener("click", fetchTelemetry);
 
-      document.getElementById("checkTodayBtn").addEventListener("click", async () => {
-        const btn = document.getElementById("checkTodayBtn");
+      document.getElementById("completeDayBtn").addEventListener("click", async () => {
+        const btn = document.getElementById("completeDayBtn");
         btn.disabled = true;
         try {
           const res = await fetch("/api/checkin", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
-              day: latestData ? latestData.todayDay : 85,
-              date: latestData ? latestData.todayDate : "Dec 3, 2026"
+              day: latestData ? latestData.nextDay : 85
             })
           });
           const result = await res.json();
@@ -772,7 +663,7 @@
             await fetchTelemetry();
           }
         } catch (e) {
-          window.alert("Network error while checking in.");
+          window.alert("Network error while recording completion.");
         } finally {
           btn.disabled = false;
         }
@@ -780,8 +671,6 @@
 
       fetchTelemetry();
       setInterval(fetchTelemetry, 30000);
-      updateLocalISTClock();
-      setInterval(updateLocalISTClock, 1000);
     })();
   </script>
 </body>
