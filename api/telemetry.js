@@ -75,36 +75,37 @@ function getTitlePropertyName(db) {
   return null;
 }
 
-async function queryDatabasePruned(dbId, titleProp, token) {
+const ROOT_PAGE_ID = "429ac4d241848177a234ef8cf061ff3f";
+
+function getCheckboxPropertyNames(db) {
+  const props = (db && db.properties) || {};
+  return Object.keys(props).filter((k) => props[k] && props[k].type === "checkbox");
+}
+
+async function queryDatabaseCheckedOnly(db, token) {
+  const checkboxNames = getCheckboxPropertyNames(db);
   const all = [];
   let cursor = undefined;
   let hasMore = true;
-  let useSort = true;
-  const sortProp = titleProp || "Name";
 
   while (hasMore) {
     const body = { page_size: 100 };
-    if (useSort) body.sorts = [{ property: sortProp, direction: "ascending" }];
+    if (checkboxNames.length > 0 && checkboxNames.length <= 100) {
+      body.filter = {
+        or: checkboxNames.map((name) => ({
+          property: name,
+          checkbox: { equals: true }
+        }))
+      };
+    }
     if (cursor) body.start_cursor = cursor;
 
-    let res;
-    try {
-      res = await notionFetchWithRetry(`/databases/${dbId}/query`, token, {
-        method: "POST",
-        body
-      });
-    } catch (err) {
-      if (useSort && String(err.message).includes("400")) {
-        useSort = false;
-        continue;
-      }
-      throw err;
-    }
-
+    const res = await notionFetchWithRetry(`/databases/${db.id}/query`, token, {
+      method: "POST",
+      body
+    });
     const batch = res.results || [];
     all.push(...batch);
-
-    if (!batch.some(hasAnyCheckedBox)) break;
     hasMore = Boolean(res.has_more && res.next_cursor);
     cursor = res.next_cursor;
   }
@@ -112,32 +113,27 @@ async function queryDatabasePruned(dbId, titleProp, token) {
 }
 
 async function discoverWorkspace(token) {
-  const searchRes = await notionFetchWithRetry("/search", token, {
-    method: "POST",
-    body: { page_size: 100 }
-  });
-  const results = searchRes.results || [];
-  const dbMap = new Map();
-  const pageMap = new Map();
+  const [dbSearch, pageSearch, rootPage] = await Promise.all([
+    notionFetchWithRetry("/search", token, {
+      method: "POST",
+      body: { filter: { value: "database", property: "object" }, page_size: 100 }
+    }),
+    notionFetchWithRetry("/search", token, {
+      method: "POST",
+      body: { filter: { value: "page", property: "object" }, page_size: 100 }
+    }),
+    notionFetchWithRetry(`/pages/${ROOT_PAGE_ID}`, token).catch(() => null)
+  ]);
 
-  for (const r of results) {
+  const dbMap = new Map();
+  for (const r of dbSearch.results || []) {
     if (r.object === "database") dbMap.set(r.id, r);
-    else if (r.object === "page") pageMap.set(r.id, r);
   }
 
-  const rootPage =
-    Array.from(pageMap.values()).find((p) => /project\s*top\s*1\s*-\s*zero/i.test(extractTitle(p))) ||
-    Array.from(pageMap.values()).find((p) => /project\s*top\s*1/i.test(extractTitle(p))) ||
-    null;
-
-  // Also scan child_database and child_page blocks under rootPage
-  if (rootPage) {
-    const childrenRes = await notionFetchWithRetry(`/blocks/${rootPage.id}/children?page_size=100`, token).catch(() => ({ results: [] }));
-    for (const b of childrenRes.results || []) {
-      if (b.type === "child_database" && !dbMap.has(b.id)) {
-        dbMap.set(b.id, { id: b.id, properties: null });
-      }
-    }
+  const pageMap = new Map();
+  if (rootPage && rootPage.id) pageMap.set(rootPage.id, rootPage);
+  for (const r of pageSearch.results || []) {
+    if (r.object === "page") pageMap.set(r.id, r);
   }
 
   return {
@@ -174,15 +170,35 @@ function extractDoneCheckbox(page) {
   return null;
 }
 
+function formatCheckedRanges(arr, prefix, padLen) {
+  const fmt = (n) => (padLen ? String(n).padStart(padLen, "0") : String(n));
+  const ranges = [];
+  let start = -1;
+  for (let i = 0; i < arr.length; i++) {
+    if (arr[i]) {
+      if (start === -1) start = i + 1;
+    } else if (start !== -1) {
+      ranges.push(start === i ? `${prefix} ${fmt(start)}` : `${prefix} ${fmt(start)}–${fmt(i)}`);
+      start = -1;
+    }
+  }
+  if (start !== -1) {
+    ranges.push(start === arr.length ? `${prefix} ${fmt(start)}` : `${prefix} ${fmt(start)}–${fmt(arr.length)}`);
+  }
+  return ranges.join(", ");
+}
+
 function buildTierLifecycleFromArray(arr, prefix, padLen) {
   const totalCount = arr.length;
   let completed = 0;
-  let firstUnchecked = -1;
+  let maxChecked = 0;
   for (let i = 0; i < totalCount; i++) {
-    if (arr[i]) completed++;
-    else if (firstUnchecked === -1) firstUnchecked = i + 1;
+    if (arr[i]) {
+      completed++;
+      maxChecked = i + 1;
+    }
   }
-  const activeNum = firstUnchecked !== -1 ? firstUnchecked : null;
+  const activeNum = maxChecked < totalCount ? maxChecked + 1 : null;
   const upcomingNum = activeNum && activeNum < totalCount ? activeNum + 1 : null;
   const lockedCount = upcomingNum ? totalCount - upcomingNum : 0;
   const fmt = (n) => (padLen ? String(n).padStart(padLen, "0") : String(n));
@@ -190,6 +206,7 @@ function buildTierLifecycleFromArray(arr, prefix, padLen) {
   return {
     total: totalCount,
     completed,
+    checkedRanges: formatCheckedRanges(arr, prefix, padLen),
     active: activeNum ? `${prefix} ${fmt(activeNum)}` : "Complete",
     activeNum,
     upcoming: upcomingNum ? `${prefix} ${fmt(upcomingNum)}` : "None",
@@ -286,8 +303,7 @@ module.exports = async function handler(req, res) {
 
     const allPagesAndRows = [...pages];
     for (const db of databases) {
-      const titleProp = getTitlePropertyName(db);
-      const rows = await queryDatabasePruned(db.id, titleProp, token).catch(() => []);
+      const rows = await queryDatabaseCheckedOnly(db, token).catch(() => []);
       allPagesAndRows.push(...rows);
     }
 
@@ -381,15 +397,14 @@ module.exports = async function handler(req, res) {
       }
     }
 
-    let streak = 0;
-    let streakBroken = false;
-    for (let i = 0; i < TOTAL_DAYS; i++) {
-      if (globalDays[i]) {
-        if (!streakBroken) streak++;
-      } else if (i < maxGlobalDay) {
-        streakBroken = true;
+    let hasGap = false;
+    for (let i = 0; i < maxGlobalDay; i++) {
+      if (!globalDays[i]) {
+        hasGap = true;
+        break;
       }
     }
+    const streak = hasGap ? 0 : maxGlobalDay;
 
     const payload = buildPayload({
       connected: true,
