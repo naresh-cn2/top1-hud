@@ -337,16 +337,46 @@ module.exports = async function handler(req, res) {
   const openTier = (req.query && req.query.openTier) || null;
   if (openTier) {
     res.setHeader("Cache-Control", "no-store");
+    const fallbackRootUrl = `https://www.notion.so/${ROOT_PAGE_ID.replace(/-/g, "")}`;
     try {
       const idx = parseInt(req.query.index || "1", 10);
       const pillarNum = parseInt(req.query.pillar || "0", 10);
+
+      // 1. Check in-memory cached navigator first
+      const nav = cachedPayload && cachedPayload.navigator;
+      if (nav) {
+        if (openTier === "L" && nav.levels && nav.levels[idx] && nav.levels[idx].url) {
+          return res.redirect(302, nav.levels[idx].url);
+        }
+        if (openTier === "P" && nav.phases && nav.phases[idx] && nav.phases[idx].url) {
+          return res.redirect(302, nav.phases[idx].url);
+        }
+        if (openTier === "M" && nav.months && nav.months[idx] && nav.months[idx].url) {
+          return res.redirect(302, nav.months[idx].url);
+        }
+        if (openTier === "W" && nav.weeks && nav.weeks[idx] && nav.weeks[idx].url) {
+          return res.redirect(302, nav.weeks[idx].url);
+        }
+        if (openTier === "D" && nav.days && nav.days[idx] && nav.days[idx].url) {
+          return res.redirect(302, nav.days[idx].url);
+        }
+        if (openTier === "PILLAR") {
+          const dp = nav.dayPillars && nav.dayPillars[idx] && nav.dayPillars[idx][pillarNum];
+          if (dp && dp.url) return res.redirect(302, dp.url);
+          if (nav.days && nav.days[idx] && nav.days[idx].url) {
+            return res.redirect(302, nav.days[idx].url);
+          }
+        }
+      }
+
+      // 2. Live Notion search fallback
       let queryStr = "";
       if (openTier === "L") queryStr = `Level ${idx}`;
       else if (openTier === "P") queryStr = `Phase ${String(idx).padStart(2, "0")}`;
       else if (openTier === "M") queryStr = `Month ${String(idx).padStart(2, "0")}`;
       else if (openTier === "W") queryStr = `Week ${String(idx).padStart(3, "0")}`;
       else if (openTier === "D") queryStr = `Day ${String(idx).padStart(3, "0")}`;
-      else if (openTier === "PILLAR") queryStr = `Pillar ${pillarNum}`;
+      else if (openTier === "PILLAR") queryStr = `Day ${String(idx).padStart(3, "0")}`;
 
       const sRes = await notionFetchWithRetry("/search", token, {
         method: "POST",
@@ -354,20 +384,19 @@ module.exports = async function handler(req, res) {
       });
       const pages = sRes.results || [];
       let match = pages[0];
-      if (openTier === "PILLAR" && idx) {
+      if (openTier === "PILLAR") {
         const dayStr = `Day ${String(idx).padStart(3, "0")}`;
         match =
           pages.find((p) => extractTitle(p).includes(dayStr) && new RegExp(`Pillar\\s*${pillarNum}`, "i").test(extractTitle(p))) ||
-          pages.find((p) => new RegExp(`Pillar\\s*${pillarNum}`, "i").test(extractTitle(p))) ||
+          pages.find((p) => extractTitle(p).includes(dayStr)) ||
           pages[0];
       }
       if (match && match.id) {
-        const targetUrl = `https://www.notion.so/${match.id.replace(/-/g, "")}`;
-        return res.redirect(302, targetUrl);
+        return res.redirect(302, `https://www.notion.so/${match.id.replace(/-/g, "")}`);
       }
-      return res.status(404).send("Notion page not found");
+      return res.redirect(302, fallbackRootUrl);
     } catch (err) {
-      return res.status(500).send(err.message || "Redirect error");
+      return res.redirect(302, fallbackRootUrl);
     }
   }
 
