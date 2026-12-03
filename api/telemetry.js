@@ -264,20 +264,88 @@ let cachedAt = 0;
 let inFlightPromise = null;
 
 module.exports = async function handler(req, res) {
-  res.setHeader("Cache-Control", "public, s-maxage=4, stale-while-revalidate=8");
-
   const token = process.env.NOTION_TOKEN;
   if (!token) {
+    res.setHeader("Cache-Control", "no-store");
     return res.status(400).json({
       ...buildPayload({
         connected: false,
-        reason: "Awaiting NOTION_TOKEN environment variable",
-        doneDays: 0,
-        streak: 0
+        reason: "Awaiting NOTION_TOKEN environment variable"
       }),
       error: "Missing NOTION_TOKEN"
     });
   }
+
+  // Handle POST checkbox toggle
+  if (req.method === "POST") {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : req.body || {};
+      if (body.action === "toggle" && body.pageId && body.propName) {
+        await notionFetchWithRetry(`/pages/${body.pageId}`, token, {
+          method: "PATCH",
+          body: {
+            properties: {
+              [body.propName]: { checkbox: Boolean(body.checked) }
+            }
+          }
+        });
+        cachedPayload = null;
+        cachedAt = 0;
+        return res.status(200).json({
+          ok: true,
+          pageId: body.pageId,
+          propName: body.propName,
+          checked: Boolean(body.checked)
+        });
+      }
+      return res.status(400).json({ ok: false, error: "Invalid toggle payload" });
+    } catch (err) {
+      return res.status(500).json({ ok: false, error: err.message || "Toggle failed" });
+    }
+  }
+
+  // Handle GET /api/telemetry?itemId=...
+  const itemId = (req.query && req.query.itemId) || null;
+  if (itemId) {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const [page, blocksRes] = await Promise.all([
+        notionFetchWithRetry(`/pages/${itemId}`, token),
+        notionFetchWithRetry(`/blocks/${itemId}/children?page_size=50`, token).catch(() => ({ results: [] }))
+      ]);
+
+      const props = page.properties || {};
+      const checkboxes = [];
+      for (const key of Object.keys(props)) {
+        const p = props[key];
+        if (p && p.type === "checkbox") {
+          checkboxes.push({ name: key, checked: Boolean(p.checkbox) });
+        }
+      }
+
+      const summaryBlocks = [];
+      for (const b of blocksRes.results || []) {
+        const contentObj = b[b.type];
+        if (contentObj && Array.isArray(contentObj.rich_text)) {
+          const text = contentObj.rich_text.map((t) => t.plain_text).join("").trim();
+          if (text) summaryBlocks.push({ type: b.type, text });
+        }
+      }
+
+      return res.status(200).json({
+        id: page.id,
+        title: extractTitle(page),
+        url: page.url || `https://www.notion.so/${page.id.replace(/-/g, "")}`,
+        checkboxes,
+        summaryBlocks: summaryBlocks.slice(0, 12)
+      });
+    } catch (err) {
+      return res.status(500).json({ error: err.message || "Failed to load Notion item" });
+    }
+  }
+
+  res.setHeader("Cache-Control", "public, s-maxage=4, stale-while-revalidate=8");
 
   const now = Date.now();
   if (cachedPayload && now - cachedAt < CACHE_TTL_MS) {
