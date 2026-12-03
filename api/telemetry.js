@@ -42,15 +42,19 @@ async function notionFetchWithRetry(path, token, options = {}, attempt = 0) {
   return res.json();
 }
 
-async function discoverDatabases(token) {
+async function discoverWorkspace(token) {
   const res = await notionFetchWithRetry("/search", token, {
     method: "POST",
-    body: {
-      filter: { value: "database", property: "object" },
-      page_size: 100
-    }
+    body: { page_size: 100 }
   });
-  return res.results || [];
+  const results = res.results || [];
+  const databases = results.filter((r) => r.object === "database");
+  const pages = results.filter((r) => r.object === "page");
+  const rootPage =
+    pages.find((p) => /project\s*top\s*1\s*-\s*zero/i.test(extractTitle(p))) ||
+    pages.find((p) => /project\s*top\s*1/i.test(extractTitle(p))) ||
+    null;
+  return { databases, rootPage };
 }
 
 function getTitlePropertyName(db) {
@@ -210,13 +214,13 @@ module.exports = async function handler(req, res) {
   }
 
   try {
-    const databases = await discoverDatabases(token);
+    const { databases, rootPage } = await discoverWorkspace(token);
 
-    if (databases.length === 0) {
+    if (databases.length === 0 && !rootPage) {
       return res.status(200).json(
         buildPayload({
           connected: false,
-          reason: "No databases shared with this Notion integration",
+          reason: "No pages or databases shared with this Notion integration",
           doneDays: 0,
           streak: 0,
           feed: []
@@ -230,6 +234,25 @@ module.exports = async function handler(req, res) {
       dbRowsArrays.push(rows);
     }
 
+    const globalDays = new Array(TOTAL_DAYS).fill(false);
+    const markRange = (startDay, count) => {
+      for (let d = startDay; d < startDay + count && d <= TOTAL_DAYS; d++) {
+        if (d >= 1) globalDays[d - 1] = true;
+      }
+    };
+
+    // Read Level 1 Done? .. Level 5 Done? on the root PROJECT TOP 1 page
+    if (rootPage && rootPage.properties) {
+      for (const key of Object.keys(rootPage.properties)) {
+        const p = rootPage.properties[key];
+        const m = key.match(/^Level\s*([1-5])\s*Done\??$/i);
+        if (m && p && p.type === "checkbox" && p.checkbox === true) {
+          const lvl = parseInt(m[1], 10);
+          markRange((lvl - 1) * 840 + 1, 840);
+        }
+      }
+    }
+
     const weeklyRows = [];
     const feedCandidates = [];
 
@@ -239,13 +262,24 @@ module.exports = async function handler(req, res) {
         const dayBoxes = extractDayCheckboxes(row);
         const hasDayBoxes = dayBoxes.some((v) => v !== null);
         const weekNum = extractNum(title, /week\s*0*(\d+)/i);
+        const monthNum = extractNum(title, /month\s*0*(\d+)/i);
+        const phaseNum = extractNum(title, /phase\s*0*(\d+)/i);
+        const levelNum = extractNum(title, /level\s*0*(\d+)/i);
+        const doneBox = extractDoneCheckbox(row);
+
+        if (doneBox === true) {
+          if (levelNum) markRange((levelNum - 1) * 840 + 1, 840);
+          else if (phaseNum) markRange((phaseNum - 1) * 168 + 1, 168);
+          else if (monthNum) markRange((monthNum - 1) * 28 + 1, 28);
+          else if (weekNum) markRange((weekNum - 1) * 7 + 1, 7);
+        }
 
         if (hasDayBoxes && weekNum) {
           weeklyRows.push({
             weekNum,
             title,
             dayBoxes,
-            doneBox: extractDoneCheckbox(row),
+            doneBox,
             updatedAt: row.last_edited_time
           });
         }
@@ -253,11 +287,11 @@ module.exports = async function handler(req, res) {
         feedCandidates.push({
           id: row.id,
           title,
-          doneBox: extractDoneCheckbox(row),
+          doneBox,
           weekNum,
-          monthNum: extractNum(title, /month\s*0*(\d+)/i),
-          phaseNum: extractNum(title, /phase\s*0*(\d+)/i),
-          levelNum: extractNum(title, /level\s*0*(\d+)/i),
+          monthNum,
+          phaseNum,
+          levelNum,
           updatedAt: row.last_edited_time
         });
       }
@@ -265,18 +299,22 @@ module.exports = async function handler(req, res) {
 
     weeklyRows.sort((a, b) => a.weekNum - b.weekNum);
 
-    const globalDays = new Array(TOTAL_DAYS).fill(false);
-    let maxGlobalDay = 0;
-
     for (const w of weeklyRows) {
       for (let d = 0; d < 7; d++) {
         if (w.dayBoxes[d] === true) {
           const gDay = (w.weekNum - 1) * 7 + (d + 1);
           if (gDay >= 1 && gDay <= TOTAL_DAYS) {
             globalDays[gDay - 1] = true;
-            if (gDay > maxGlobalDay) maxGlobalDay = gDay;
           }
         }
+      }
+    }
+
+    let maxGlobalDay = 0;
+    for (let i = TOTAL_DAYS - 1; i >= 0; i--) {
+      if (globalDays[i]) {
+        maxGlobalDay = i + 1;
+        break;
       }
     }
 
