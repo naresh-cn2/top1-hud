@@ -631,11 +631,11 @@
         const weekStart = (selMonth - 1) * 4 + 1;
         const dayStart = (selWeek - 1) * 7 + 1;
 
-        const makePills = (count, startIdx, selectedIdx, mapObj, prefix, onSelect) => {
+        const makePills = (count, startIdx, maxIdx, selectedIdx, mapObj, prefix) => {
           const arr = [];
           for (let i = 0; i < count; i++) {
             const idx = startIdx + i;
-            const entry = mapObj[idx];
+            if (idx > maxIdx) break;
             const isSel = idx === selectedIdx;
             arr.push(
               `<button type="button" class="nav-pill ${isSel ? "selected" : ""}" data-idx="${idx}" data-prefix="${prefix}">${prefix} ${idx}</button>`
@@ -646,7 +646,7 @@
 
         const pillars =
           latestNav.pillars && latestNav.pillars.length > 0
-            ? latestNav.pillars
+            ? latestNav.pillars.slice(0, 3)
             : [
                 { index: 1, title: "Pillar 1", url: null },
                 { index: 2, title: "Pillar 2", url: null },
@@ -656,23 +656,23 @@
         navRowsEl.innerHTML = `
           <div class="nav-row">
             <span class="nav-label">LEVELS</span>
-            <div class="nav-pills">${makePills(5, 1, selLevel, latestNav.levels, "L")}</div>
+            <div class="nav-pills">${makePills(5, 1, 5, selLevel, latestNav.levels, "L")}</div>
           </div>
           <div class="nav-row">
             <span class="nav-label">PHASES</span>
-            <div class="nav-pills">${makePills(5, phaseStart, selPhase, latestNav.phases, "P")}</div>
+            <div class="nav-pills">${makePills(5, phaseStart, 25, selPhase, latestNav.phases, "P")}</div>
           </div>
           <div class="nav-row">
             <span class="nav-label">MONTHS</span>
-            <div class="nav-pills">${makePills(6, monthStart, selMonth, latestNav.months, "M")}</div>
+            <div class="nav-pills">${makePills(6, monthStart, 150, selMonth, latestNav.months, "M")}</div>
           </div>
           <div class="nav-row">
             <span class="nav-label">WEEKS</span>
-            <div class="nav-pills">${makePills(4, weekStart, selWeek, latestNav.weeks, "W")}</div>
+            <div class="nav-pills">${makePills(4, weekStart, 600, selWeek, latestNav.weeks, "W")}</div>
           </div>
           <div class="nav-row">
             <span class="nav-label">DAYS</span>
-            <div class="nav-pills">${makePills(7, dayStart, selDay, latestNav.days, "D")}</div>
+            <div class="nav-pills">${makePills(7, dayStart, 4200, selDay, latestNav.days, "D")}</div>
           </div>
           <div class="nav-row">
             <span class="nav-label">PILLARS</span>
