@@ -225,7 +225,7 @@ function buildTierLifecycleFromArray(arr, prefix, padLen) {
   };
 }
 
-function buildPayload({ connected, reason, globalLevels, globalPhases, globalMonths, globalWeeks, globalDays, streak, _debug }) {
+function buildPayload({ connected, reason, globalLevels, globalPhases, globalMonths, globalWeeks, globalDays, streak, navigator, _debug }) {
   const levelsArr = globalLevels || new Array(TOTAL_LEVELS).fill(false);
   const phasesArr = globalPhases || new Array(TOTAL_PHASES).fill(false);
   const monthsArr = globalMonths || new Array(TOTAL_MONTHS).fill(false);
@@ -253,6 +253,7 @@ function buildPayload({ connected, reason, globalLevels, globalPhases, globalMon
     streak: anyTierOutOfSequence ? 0 : (streak ?? 0),
     activeCoordinates: `${levels.active} • ${phases.active} • ${months.active} • ${weeks.active}`,
     tiers: { days, weeks, months, phases, levels },
+    navigator: navigator || { levels: {}, phases: {}, months: {}, weeks: {}, days: {}, pillars: [] },
     _debug: _debug || null
   };
 }
@@ -327,6 +328,12 @@ module.exports = async function handler(req, res) {
 
     const checkedSample = [];
     const weeklyRows = [];
+    const navLevels = {};
+    const navPhases = {};
+    const navMonths = {};
+    const navWeeks = {};
+    const navDays = {};
+    const navPillars = [];
 
     for (const item of allPagesAndRows) {
       const title = extractTitle(item);
@@ -335,6 +342,22 @@ module.exports = async function handler(req, res) {
       const monthNum = extractNum(title, /month\s*0*(\d+)/i);
       const phaseNum = extractNum(title, /phase\s*0*(\d+)/i);
       const levelNum = extractNum(title, /level\s*0*(\d+)/i);
+      const dayNum = extractNum(title, /^day\s*0*(\d+)/i);
+      const itemUrl = item.url || (item.id ? `https://www.notion.so/${item.id.replace(/-/g, "")}` : null);
+
+      if (levelNum && !navLevels[levelNum]) {
+        navLevels[levelNum] = { index: levelNum, title, id: item.id, url: itemUrl };
+      } else if (phaseNum && !navPhases[phaseNum]) {
+        navPhases[phaseNum] = { index: phaseNum, title, id: item.id, url: itemUrl };
+      } else if (monthNum && !navMonths[monthNum]) {
+        navMonths[monthNum] = { index: monthNum, title, id: item.id, url: itemUrl };
+      } else if (weekNum && !navWeeks[weekNum]) {
+        navWeeks[weekNum] = { index: weekNum, title, id: item.id, url: itemUrl };
+      } else if (dayNum && !navDays[dayNum]) {
+        navDays[dayNum] = { index: dayNum, title, id: item.id, url: itemUrl };
+      } else if (/pillar/i.test(title) && navPillars.length < 6) {
+        navPillars.push({ index: navPillars.length + 1, title, id: item.id, url: itemUrl });
+      }
 
       for (const key of Object.keys(props)) {
         const p = props[key];
@@ -426,6 +449,14 @@ module.exports = async function handler(req, res) {
       globalWeeks,
       globalDays,
       streak,
+      navigator: {
+        levels: navLevels,
+        phases: navPhases,
+        months: navMonths,
+        weeks: navWeeks,
+        days: navDays,
+        pillars: navPillars
+      },
       _debug: {
         databasesFound: databases.length,
         pagesScanned: allPagesAndRows.length,

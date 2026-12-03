@@ -414,6 +414,65 @@
 
     .feed-table tr:last-child td { border-bottom: none; }
 
+    /* HIERARCHY NAVIGATOR */
+    .nav-rows {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .nav-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .nav-row:last-child { border-bottom: none; }
+
+    .nav-label {
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      min-width: 80px;
+    }
+
+    .nav-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      justify-content: flex-end;
+    }
+
+    .nav-pill {
+      appearance: none;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 5px;
+      cursor: pointer;
+      transition: border-color 0.12s ease, background 0.12s ease;
+    }
+
+    .nav-pill:hover {
+      border-color: var(--border-strong);
+      background: #2E2E2E;
+    }
+
+    .nav-pill.selected {
+      color: var(--blue);
+      border-color: rgba(59, 130, 246, 0.55);
+      background: var(--blue-dim);
+    }
+
     @media (max-width: 760px) {
       .telemetry-header { flex-direction: column; align-items: flex-start; }
       .tier-table th:nth-child(5), .tier-table td:nth-child(5) { display: none; }
@@ -509,6 +568,12 @@
         </tbody>
       </table>
     </section>
+
+    <!-- HIERARCHY NAVIGATOR -->
+    <section class="card" aria-label="Hierarchy Navigator">
+      <div class="section-head">HIERARCHY NAVIGATOR</div>
+      <div id="navRows" class="nav-rows"></div>
+    </section>
   </main>
 
   <script>
@@ -544,6 +609,121 @@
         if (s === "active") return "pill-active";
         if (s === "upcoming") return "pill-upcoming";
         return "pill-locked";
+      }
+
+      let latestNav = { levels: {}, phases: {}, months: {}, weeks: {}, days: {}, pillars: [] };
+      let selLevel = 1;
+      let selPhase = 1;
+      let selMonth = 1;
+      let selWeek = 1;
+      let selDay = 1;
+      let navInitialized = false;
+
+      function openNotionSidePeek(url) {
+        if (!url) return;
+        window.open(url, "_blank", "noopener,noreferrer");
+      }
+
+      function renderNavigator() {
+        const navRowsEl = document.getElementById("navRows");
+        const phaseStart = (selLevel - 1) * 5 + 1;
+        const monthStart = (selPhase - 1) * 6 + 1;
+        const weekStart = (selMonth - 1) * 4 + 1;
+        const dayStart = (selWeek - 1) * 7 + 1;
+
+        const makePills = (count, startIdx, selectedIdx, mapObj, prefix, onSelect) => {
+          const arr = [];
+          for (let i = 0; i < count; i++) {
+            const idx = startIdx + i;
+            const entry = mapObj[idx];
+            const isSel = idx === selectedIdx;
+            arr.push(
+              `<button type="button" class="nav-pill ${isSel ? "selected" : ""}" data-idx="${idx}" data-prefix="${prefix}">${prefix} ${idx}</button>`
+            );
+          }
+          return arr.join("");
+        };
+
+        const pillars =
+          latestNav.pillars && latestNav.pillars.length > 0
+            ? latestNav.pillars
+            : [
+                { index: 1, title: "Pillar 1", url: null },
+                { index: 2, title: "Pillar 2", url: null },
+                { index: 3, title: "Pillar 3", url: null }
+              ];
+
+        navRowsEl.innerHTML = `
+          <div class="nav-row">
+            <span class="nav-label">LEVELS</span>
+            <div class="nav-pills">${makePills(5, 1, selLevel, latestNav.levels, "L")}</div>
+          </div>
+          <div class="nav-row">
+            <span class="nav-label">PHASES</span>
+            <div class="nav-pills">${makePills(5, phaseStart, selPhase, latestNav.phases, "P")}</div>
+          </div>
+          <div class="nav-row">
+            <span class="nav-label">MONTHS</span>
+            <div class="nav-pills">${makePills(6, monthStart, selMonth, latestNav.months, "M")}</div>
+          </div>
+          <div class="nav-row">
+            <span class="nav-label">WEEKS</span>
+            <div class="nav-pills">${makePills(4, weekStart, selWeek, latestNav.weeks, "W")}</div>
+          </div>
+          <div class="nav-row">
+            <span class="nav-label">DAYS</span>
+            <div class="nav-pills">${makePills(7, dayStart, selDay, latestNav.days, "D")}</div>
+          </div>
+          <div class="nav-row">
+            <span class="nav-label">PILLARS</span>
+            <div class="nav-pills">${pillars
+              .map(
+                (p) =>
+                  `<button type="button" class="nav-pill" data-pillar-url="${p.url || ""}">${p.title}</button>`
+              )
+              .join("")}</div>
+          </div>
+        `;
+
+        navRowsEl.querySelectorAll(".nav-pill[data-prefix]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const idx = parseInt(btn.getAttribute("data-idx"), 10);
+            const prefix = btn.getAttribute("data-prefix");
+            if (prefix === "L") {
+              selLevel = idx;
+              selPhase = (selLevel - 1) * 5 + 1;
+              selMonth = (selPhase - 1) * 6 + 1;
+              selWeek = (selMonth - 1) * 4 + 1;
+              selDay = (selWeek - 1) * 7 + 1;
+              openNotionSidePeek(latestNav.levels[idx] && latestNav.levels[idx].url);
+            } else if (prefix === "P") {
+              selPhase = idx;
+              selMonth = (selPhase - 1) * 6 + 1;
+              selWeek = (selMonth - 1) * 4 + 1;
+              selDay = (selWeek - 1) * 7 + 1;
+              openNotionSidePeek(latestNav.phases[idx] && latestNav.phases[idx].url);
+            } else if (prefix === "M") {
+              selMonth = idx;
+              selWeek = (selMonth - 1) * 4 + 1;
+              selDay = (selWeek - 1) * 7 + 1;
+              openNotionSidePeek(latestNav.months[idx] && latestNav.months[idx].url);
+            } else if (prefix === "W") {
+              selWeek = idx;
+              selDay = (selWeek - 1) * 7 + 1;
+              openNotionSidePeek(latestNav.weeks[idx] && latestNav.weeks[idx].url);
+            } else if (prefix === "D") {
+              selDay = idx;
+              openNotionSidePeek(latestNav.days[idx] && latestNav.days[idx].url);
+            }
+            renderNavigator();
+          });
+        });
+
+        navRowsEl.querySelectorAll(".nav-pill[data-pillar-url]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            openNotionSidePeek(btn.getAttribute("data-pillar-url"));
+          });
+        });
       }
 
       function renderTelemetry(data) {
@@ -596,6 +776,19 @@
             </tr>`
           )
           .join("");
+
+        if (data.navigator) {
+          latestNav = data.navigator;
+        }
+        if (!navInitialized && data.tiers) {
+          selLevel = data.tiers.levels.activeNum || 1;
+          selPhase = data.tiers.phases.activeNum || 1;
+          selMonth = data.tiers.months.activeNum || 1;
+          selWeek = data.tiers.weeks.activeNum || 1;
+          selDay = data.tiers.days.activeNum || 1;
+          navInitialized = true;
+        }
+        renderNavigator();
       }
 
       async function fetchTelemetry() {
