@@ -333,6 +333,44 @@ module.exports = async function handler(req, res) {
     }
   }
 
+  // Handle GET /api/telemetry?openTier=<tier>&index=<num>&pillar=<pNum>
+  const openTier = (req.query && req.query.openTier) || null;
+  if (openTier) {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const idx = parseInt(req.query.index || "1", 10);
+      const pillarNum = parseInt(req.query.pillar || "0", 10);
+      let queryStr = "";
+      if (openTier === "L") queryStr = `Level ${idx}`;
+      else if (openTier === "P") queryStr = `Phase ${String(idx).padStart(2, "0")}`;
+      else if (openTier === "M") queryStr = `Month ${String(idx).padStart(2, "0")}`;
+      else if (openTier === "W") queryStr = `Week ${String(idx).padStart(3, "0")}`;
+      else if (openTier === "D") queryStr = `Day ${String(idx).padStart(3, "0")}`;
+      else if (openTier === "PILLAR") queryStr = `Pillar ${pillarNum}`;
+
+      const sRes = await notionFetchWithRetry("/search", token, {
+        method: "POST",
+        body: { query: queryStr, filter: { value: "page", property: "object" }, page_size: 25 }
+      });
+      const pages = sRes.results || [];
+      let match = pages[0];
+      if (openTier === "PILLAR" && idx) {
+        const dayStr = `Day ${String(idx).padStart(3, "0")}`;
+        match =
+          pages.find((p) => extractTitle(p).includes(dayStr) && new RegExp(`Pillar\\s*${pillarNum}`, "i").test(extractTitle(p))) ||
+          pages.find((p) => new RegExp(`Pillar\\s*${pillarNum}`, "i").test(extractTitle(p))) ||
+          pages[0];
+      }
+      if (match && match.id) {
+        const targetUrl = `https://www.notion.so/${match.id.replace(/-/g, "")}`;
+        return res.redirect(302, targetUrl);
+      }
+      return res.status(404).send("Notion page not found");
+    } catch (err) {
+      return res.status(500).send(err.message || "Redirect error");
+    }
+  }
+
   // Handle GET /api/telemetry?itemId=...
   const itemId = (req.query && req.query.itemId) || null;
   if (itemId) {
@@ -430,6 +468,7 @@ module.exports = async function handler(req, res) {
     const navWeeks = {};
     const navDays = {};
     const navPillars = [];
+    const dayPillars = {};
 
     for (const item of allPagesAndRows) {
       const title = extractTitle(item);
@@ -439,7 +478,7 @@ module.exports = async function handler(req, res) {
       const phaseNum = extractNum(title, /phase\s*0*(\d+)/i);
       const levelNum = extractNum(title, /level\s*0*(\d+)/i);
       const dayNum = extractNum(title, /^day\s*0*(\d+)/i);
-      const itemUrl = item.url || (item.id ? `https://www.notion.so/${item.id.replace(/-/g, "")}` : null);
+      const itemUrl = item.id ? `https://www.notion.so/${item.id.replace(/-/g, "")}` : item.url;
 
       if (levelNum && !navLevels[levelNum]) {
         navLevels[levelNum] = { index: levelNum, title, id: item.id, url: itemUrl };
@@ -451,8 +490,17 @@ module.exports = async function handler(req, res) {
         navWeeks[weekNum] = { index: weekNum, title, id: item.id, url: itemUrl };
       } else if (dayNum && !navDays[dayNum]) {
         navDays[dayNum] = { index: dayNum, title, id: item.id, url: itemUrl };
-      } else if (/pillar/i.test(title) && navPillars.length < 6) {
-        navPillars.push({ index: navPillars.length + 1, title, id: item.id, url: itemUrl });
+      } else if (/pillar/i.test(title)) {
+        const pMatch = title.match(/pillar\s*([1-3])/i);
+        const dMatch = title.match(/day\s*0*(\d+)/i);
+        if (pMatch && dMatch) {
+          const dIdx = parseInt(dMatch[1], 10);
+          const pIdx = parseInt(pMatch[1], 10);
+          if (!dayPillars[dIdx]) dayPillars[dIdx] = {};
+          dayPillars[dIdx][pIdx] = { index: pIdx, title, id: item.id, url: itemUrl };
+        } else if (navPillars.length < 3) {
+          navPillars.push({ index: navPillars.length + 1, title, id: item.id, url: itemUrl });
+        }
       }
 
       for (const key of Object.keys(props)) {
@@ -551,7 +599,8 @@ module.exports = async function handler(req, res) {
         months: navMonths,
         weeks: navWeeks,
         days: navDays,
-        pillars: navPillars
+        pillars: navPillars,
+        dayPillars
       },
       _debug: {
         databasesFound: databases.length,

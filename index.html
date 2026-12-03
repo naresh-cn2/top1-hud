@@ -449,6 +449,8 @@
 
     .nav-pill {
       appearance: none;
+      text-decoration: none;
+      display: inline-block;
       background: var(--bg-elevated);
       border: 1px solid var(--border);
       color: var(--text-primary);
@@ -806,8 +808,14 @@
       function openNotionPage(url) {
         if (!url) return;
         const win = window.open(url, "_blank", "noopener");
-        if (!win && window.top) {
-          window.top.location.href = url;
+        if (!win) {
+          const a = document.createElement("a");
+          a.href = url;
+          a.target = "_blank";
+          a.rel = "noopener noreferrer";
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
         }
       }
 
@@ -825,21 +833,24 @@
             const idx = startIdx + i;
             if (idx > maxIdx) break;
             const isSel = idx === selectedIdx;
+            const entry = mapObj && mapObj[idx];
+            const href = (entry && entry.url) || `/api/telemetry?openTier=${prefix}&index=${idx}`;
             arr.push(
-              `<button type="button" class="nav-pill ${isSel ? "selected" : ""}" data-idx="${idx}" data-prefix="${prefix}">${prefix} ${idx}</button>`
+              `<a href="${href}" target="_blank" rel="noopener" class="nav-pill ${isSel ? "selected" : ""}" data-idx="${idx}" data-prefix="${prefix}">${prefix} ${idx}</a>`
             );
           }
           return arr.join("");
         };
 
-        const pillars =
-          latestNav.pillars && latestNav.pillars.length > 0
-            ? latestNav.pillars.slice(0, 3)
-            : [
-                { index: 1, title: "Pillar 1", url: null },
-                { index: 2, title: "Pillar 2", url: null },
-                { index: 3, title: "Pillar 3", url: null }
-              ];
+        const dayPillarMap = (latestNav.dayPillars && latestNav.dayPillars[selDay]) || {};
+        const fallbackPillars = latestNav.pillars || [];
+        const pillars = [1, 2, 3].map((pNum) => {
+          const dp = dayPillarMap[pNum];
+          const fp = fallbackPillars[pNum - 1];
+          const url = (dp && dp.url) || (fp && fp.url) || `/api/telemetry?openTier=PILLAR&index=${selDay}&pillar=${pNum}`;
+          const title = (dp && dp.title) || (fp && fp.title) || `Pillar ${pNum}`;
+          return { index: pNum, title, url };
+        });
 
         navRowsEl.innerHTML = `
           <div class="nav-row">
@@ -867,14 +878,15 @@
             <div class="nav-pills">${pillars
               .map(
                 (p) =>
-                  `<button type="button" class="nav-pill" data-pillar-url="${p.url || ""}">${p.title}</button>`
+                  `<a href="${p.url}" target="_blank" rel="noopener" class="nav-pill" data-pillar-url="${p.url}">${p.title}</a>`
               )
               .join("")}</div>
           </div>
         `;
 
         navRowsEl.querySelectorAll(".nav-pill[data-prefix]").forEach((btn) => {
-          btn.addEventListener("click", () => {
+          btn.addEventListener("click", (e) => {
+            e.preventDefault();
             const idx = parseInt(btn.getAttribute("data-idx"), 10);
             const prefix = btn.getAttribute("data-prefix");
             if (prefix === "L") {
@@ -901,24 +913,19 @@
             renderNavigator();
           });
 
-          btn.addEventListener("dblclick", () => {
-            const idx = parseInt(btn.getAttribute("data-idx"), 10);
-            const prefix = btn.getAttribute("data-prefix");
-            const mapByPrefix = {
-              L: latestNav.levels,
-              P: latestNav.phases,
-              M: latestNav.months,
-              W: latestNav.weeks,
-              D: latestNav.days
-            };
-            const item = mapByPrefix[prefix] && mapByPrefix[prefix][idx];
-            if (item && item.url) openNotionPage(item.url);
+          btn.addEventListener("dblclick", (e) => {
+            e.preventDefault();
+            openNotionPage(btn.getAttribute("href"));
           });
         });
 
         navRowsEl.querySelectorAll(".nav-pill[data-pillar-url]").forEach((btn) => {
-          btn.addEventListener("dblclick", () => {
-            openNotionPage(btn.getAttribute("data-pillar-url"));
+          btn.addEventListener("click", (e) => {
+            e.preventDefault();
+          });
+          btn.addEventListener("dblclick", (e) => {
+            e.preventDefault();
+            openNotionPage(btn.getAttribute("href"));
           });
         });
       }
