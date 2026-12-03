@@ -134,13 +134,18 @@ async function discoverWorkspace(token) {
   };
 }
 
+function normalizePropName(key) {
+  return String(key).replace(/[✓?]/g, "").replace(/\s+/g, " ").trim();
+}
+
 function extractDayCheckboxes(page) {
   const props = page.properties || {};
   const days = new Array(7).fill(null);
   for (const key of Object.keys(props)) {
     const p = props[key];
     if (!p || p.type !== "checkbox") continue;
-    const m = key.match(/day\s*([1-7])/i);
+    const norm = normalizePropName(key);
+    const m = norm.match(/^Day\s*([1-7])$/i);
     if (m) days[parseInt(m[1], 10) - 1] = Boolean(p.checkbox);
   }
   return days;
@@ -150,9 +155,9 @@ function extractDoneCheckbox(page) {
   const props = page.properties || {};
   for (const key of Object.keys(props)) {
     const p = props[key];
-    if (p && p.type === "checkbox" && /done/i.test(key)) {
-      return Boolean(p.checkbox);
-    }
+    if (!p || p.type !== "checkbox") continue;
+    const norm = normalizePropName(key);
+    if (/^(done|completed)$/i.test(norm)) return Boolean(p.checkbox);
   }
   return null;
 }
@@ -260,22 +265,51 @@ module.exports = async function handler(req, res) {
     for (const item of allPagesAndRows) {
       const title = extractTitle(item);
       const props = item.properties || {};
+      const weekNum = extractNum(title, /week\s*0*(\d+)/i);
+      const monthNum = extractNum(title, /month\s*0*(\d+)/i);
+      const phaseNum = extractNum(title, /phase\s*0*(\d+)/i);
+      const levelNum = extractNum(title, /level\s*0*(\d+)/i);
 
       for (const key of Object.keys(props)) {
         const p = props[key];
-        if (p && p.type === "checkbox" && p.checkbox === true) {
-          if (checkedSample.length < 15) checkedSample.push(`${title} -> ${key}`);
-          const lm = key.match(/^Level\s*([1-5])\s*Done\??$/i);
-          if (lm) markRange((parseInt(lm[1], 10) - 1) * 840 + 1, 840);
+        if (!p || p.type !== "checkbox" || p.checkbox !== true) continue;
+
+        const norm = normalizePropName(key);
+        if (checkedSample.length < 15) checkedSample.push(`${title} -> ${key}`);
+
+        const lm = norm.match(/^Level\s*([1-5])(?:\s*Done)?$/i);
+        if (lm) {
+          markRange((parseInt(lm[1], 10) - 1) * 840 + 1, 840);
+          continue;
+        }
+
+        const pm = norm.match(/^Phase\s*(\d+)(?:\s*Done)?$/i);
+        if (pm) {
+          const pIdx = parseInt(pm[1], 10);
+          const globalPhase = levelNum ? (levelNum - 1) * 5 + pIdx : pIdx;
+          markRange((globalPhase - 1) * 168 + 1, 168);
+          continue;
+        }
+
+        const mm = norm.match(/^Month\s*(\d+)(?:\s*Done)?$/i);
+        if (mm) {
+          const mIdx = parseInt(mm[1], 10);
+          const globalMonth = phaseNum ? (phaseNum - 1) * 6 + mIdx : mIdx;
+          markRange((globalMonth - 1) * 28 + 1, 28);
+          continue;
+        }
+
+        const wm = norm.match(/^Week\s*(\d+)(?:\s*Done)?$/i);
+        if (wm) {
+          const wIdx = parseInt(wm[1], 10);
+          const globalWeek = monthNum ? (monthNum - 1) * 4 + wIdx : wIdx;
+          markRange((globalWeek - 1) * 7 + 1, 7);
+          continue;
         }
       }
 
       const dayBoxes = extractDayCheckboxes(item);
       const hasDayBoxes = dayBoxes.some((v) => v !== null);
-      const weekNum = extractNum(title, /week\s*0*(\d+)/i);
-      const monthNum = extractNum(title, /month\s*0*(\d+)/i);
-      const phaseNum = extractNum(title, /phase\s*0*(\d+)/i);
-      const levelNum = extractNum(title, /level\s*0*(\d+)/i);
       const doneBox = extractDoneCheckbox(item);
 
       if (doneBox === true) {
