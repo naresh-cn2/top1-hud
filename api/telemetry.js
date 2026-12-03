@@ -79,16 +79,28 @@ async function queryDatabasePruned(dbId, titleProp, token) {
   const all = [];
   let cursor = undefined;
   let hasMore = true;
+  let useSort = true;
+  const sortProp = titleProp || "Name";
 
   while (hasMore) {
     const body = { page_size: 100 };
-    if (titleProp) body.sorts = [{ property: titleProp, direction: "ascending" }];
+    if (useSort) body.sorts = [{ property: sortProp, direction: "ascending" }];
     if (cursor) body.start_cursor = cursor;
 
-    const res = await notionFetchWithRetry(`/databases/${dbId}/query`, token, {
-      method: "POST",
-      body
-    });
+    let res;
+    try {
+      res = await notionFetchWithRetry(`/databases/${dbId}/query`, token, {
+        method: "POST",
+        body
+      });
+    } catch (err) {
+      if (useSort && String(err.message).includes("400")) {
+        useSort = false;
+        continue;
+      }
+      throw err;
+    }
+
     const batch = res.results || [];
     all.push(...batch);
 
