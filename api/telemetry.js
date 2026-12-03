@@ -263,6 +263,91 @@ let cachedPayload = null;
 let cachedAt = 0;
 let inFlightPromise = null;
 
+const tableLinksCache = new Map();
+
+async function extractMentionLinksFromPage(pageId, token) {
+  if (!pageId) return [];
+  const cleanId = pageId.replace(/-/g, "");
+  if (tableLinksCache.has(cleanId)) return tableLinksCache.get(cleanId);
+
+  const links = [];
+  const res = await notionFetchWithRetry(`/blocks/${pageId}/children?page_size=100`, token).catch(() => ({ results: [] }));
+  for (const b of res.results || []) {
+    if (b.type === "link_to_page" && b.link_to_page && b.link_to_page.page_id) {
+      const pid = b.link_to_page.page_id;
+      links.push({ id: pid, title: "", url: `https://www.notion.so/${pid.replace(/-/g, "")}` });
+    } else if (b.type === "table") {
+      const tRes = await notionFetchWithRetry(`/blocks/${b.id}/children?page_size=100`, token).catch(() => ({ results: [] }));
+      for (const row of tRes.results || []) {
+        if (row.type === "table_row" && row.table_row && Array.isArray(row.table_row.cells)) {
+          for (const cell of row.table_row.cells) {
+            for (const rt of cell) {
+              if (rt.type === "mention" && rt.mention && rt.mention.type === "page" && rt.mention.page && rt.mention.page.id) {
+                const pid = rt.mention.page.id;
+                links.push({ id: pid, title: rt.plain_text || "", url: `https://www.notion.so/${pid.replace(/-/g, "")}` });
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+  tableLinksCache.set(cleanId, links);
+  return links;
+}
+
+async function resolveByTableChain(openTier, idx, pillarNum, token) {
+  const findMatch = (links, regex) => links.find((l) => regex.test(l.title));
+
+  const rootLinks = await extractMentionLinksFromPage(ROOT_PAGE_ID, token);
+  const lvlNum =
+    openTier === "L" ? idx :
+    openTier === "P" ? Math.ceil(idx / 5) :
+    openTier === "M" ? Math.ceil(idx / 30) :
+    openTier === "W" ? Math.ceil(idx / 120) :
+    Math.ceil(idx / 840);
+  const lvlLink = findMatch(rootLinks, new RegExp(`Level\\s*0*${lvlNum}\\b`, "i"));
+  if (openTier === "L") return lvlLink || null;
+  if (!lvlLink) return null;
+
+  const phaseNum =
+    openTier === "P" ? idx :
+    openTier === "M" ? Math.ceil(idx / 6) :
+    openTier === "W" ? Math.ceil(idx / 24) :
+    Math.ceil(idx / 168);
+  const lvlChildren = await extractMentionLinksFromPage(lvlLink.id, token);
+  const phaseLink = findMatch(lvlChildren, new RegExp(`Phase\\s*0*${phaseNum}\\b`, "i"));
+  if (openTier === "P") return phaseLink || null;
+  if (!phaseLink) return null;
+
+  const monthNum =
+    openTier === "M" ? idx :
+    openTier === "W" ? Math.ceil(idx / 4) :
+    Math.ceil(idx / 28);
+  const phaseChildren = await extractMentionLinksFromPage(phaseLink.id, token);
+  const monthLink = findMatch(phaseChildren, new RegExp(`Month\\s*0*${monthNum}\\b`, "i"));
+  if (openTier === "M") return monthLink || null;
+  if (!monthLink) return null;
+
+  const weekNum = openTier === "W" ? idx : Math.ceil(idx / 7);
+  const monthChildren = await extractMentionLinksFromPage(monthLink.id, token);
+  const weekLink = findMatch(monthChildren, new RegExp(`Week\\s*0*${weekNum}\\b`, "i"));
+  if (openTier === "W") return weekLink || null;
+  if (!weekLink) return null;
+
+  const weekChildren = await extractMentionLinksFromPage(weekLink.id, token);
+  const dayLink = findMatch(weekChildren, new RegExp(`Day\\s*0*${idx}\\b`, "i"));
+  if (openTier === "D") return dayLink || null;
+  if (!dayLink) return null;
+
+  if (openTier === "PILLAR") {
+    const dayChildren = await extractMentionLinksFromPage(dayLink.id, token);
+    const pillarLink = findMatch(dayChildren, new RegExp(`Pillar\\s*0*${pillarNum}\\b`, "i"));
+    return pillarLink || dayLink;
+  }
+  return null;
+}
+
 module.exports = async function handler(req, res) {
   const token = process.env.NOTION_TOKEN;
   if (!token) {
@@ -371,7 +456,13 @@ module.exports = async function handler(req, res) {
         }
       }
 
-      // 2. Live Notion search fallback
+      // 2. Walk native Notion table hierarchy links
+      const chainMatch = await resolveByTableChain(openTier, idx, pillarNum, token);
+      if (chainMatch && chainMatch.url) {
+        return sendTarget(chainMatch.url);
+      }
+
+      // 3. Live Notion search fallback
       let queryStr = "";
       if (openTier === "L") queryStr = `Level ${idx}`;
       else if (openTier === "P") queryStr = `Phase ${String(idx).padStart(2, "0")}`;

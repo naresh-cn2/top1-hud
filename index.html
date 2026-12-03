@@ -967,6 +967,26 @@
             }
           });
         });
+
+        // Pre-resolve visible pills in background so hrefs are direct notion.so URLs
+        navRowsEl.querySelectorAll(".nav-pill[data-prefix]").forEach((btn) => {
+          const h = btn.getAttribute("href");
+          if (!h || h === "#") {
+            const idx = parseInt(btn.getAttribute("data-idx"), 10);
+            const prefix = btn.getAttribute("data-prefix");
+            resolvePillUrl(prefix, idx, 0).then((u) => {
+              if (u) btn.setAttribute("href", u);
+            });
+          }
+        });
+        navRowsEl.querySelectorAll(".nav-pill[data-pillar-url]").forEach((btn, i) => {
+          const h = btn.getAttribute("href");
+          if (!h || h === "#") {
+            resolvePillUrl("PILLAR", selDay, i + 1).then((u) => {
+              if (u) btn.setAttribute("href", u);
+            });
+          }
+        });
       }
 
       function renderTelemetry(data) {
