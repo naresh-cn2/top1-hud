@@ -422,11 +422,11 @@
 
         const t = data.tiers;
         const rows = [
-          { label: "DAYS (1–4,200)", d: t.days },
-          { label: "WEEKS (1–600)", d: t.weeks },
-          { label: "MONTHS (1–140)", d: t.months },
+          { label: "LEVELS (1–5)", d: t.levels },
           { label: "PHASES (1–25)", d: t.phases },
-          { label: "LEVELS (1–5)", d: t.levels }
+          { label: "MONTHS (1–140)", d: t.months },
+          { label: "WEEKS (1–600)", d: t.weeks },
+          { label: "DAYS (1–4,200)", d: t.days }
         ];
 
         document.getElementById("tierBody").innerHTML = rows
