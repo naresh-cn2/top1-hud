@@ -436,7 +436,7 @@
               <td><span class="pill pill-completed">${fmtInt(r.d.completed)} / ${fmtInt(r.d.total)}</span></td>
               <td><span class="pill pill-active">${r.d.active}</span></td>
               <td><span class="pill pill-upcoming">${r.d.upcoming}</span></td>
-              <td class="mono" style="color: var(--text-muted);">${fmtInt(r.d.lockedCount)} (${r.d.lockedRange})</td>
+              <td class="mono" style="color: var(--text-muted);">${r.d.lockedRange} (${fmtInt(r.d.lockedCount)})</td>
             </tr>`
           )
           .join("");
