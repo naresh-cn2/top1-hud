@@ -901,7 +901,7 @@
             <div class="nav-pills">${pillars
               .map(
                 (p) =>
-                  `<a href="${p.url}" target="_blank" rel="noopener" class="nav-pill" data-pillar-url="${p.url}">${p.title}</a>`
+                  `<a href="${p.url}" target="_blank" rel="noopener" class="nav-pill" data-pillar-url="${p.url}" data-tier="PILLAR" data-index="${p.index}" data-day="${selDay}">${p.title}</a>`
               )
               .join("")}</div>
           </div>
@@ -951,7 +951,7 @@
           });
         });
 
-        navRowsEl.querySelectorAll(".nav-pill[data-pillar-url]").forEach((btn, i) => {
+        navRowsEl.querySelectorAll(".nav-pill[data-pillar-url]").forEach((btn) => {
           btn.addEventListener("click", (e) => {
             e.preventDefault();
           });
@@ -959,7 +959,9 @@
             e.preventDefault();
             let targetUrl = btn.getAttribute("href");
             if (!targetUrl || !targetUrl.startsWith("https://www.notion.so/")) {
-              targetUrl = await resolvePillUrl("PILLAR", selDay, i + 1);
+              const pIdx = parseInt(btn.dataset.index || "1", 10);
+              const dIdx = parseInt(btn.dataset.day || String(selDay), 10);
+              targetUrl = await resolvePillUrl("PILLAR", dIdx, pIdx);
               if (targetUrl) btn.setAttribute("href", targetUrl);
             }
             if (targetUrl && targetUrl.startsWith("https://www.notion.so/")) {

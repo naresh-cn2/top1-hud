@@ -296,9 +296,15 @@ async function extractMentionLinksFromPage(pageId, token) {
   return links;
 }
 
-async function resolveByTableChain(openTier, idx, pillarNum, token) {
-  const findMatch = (links, regex) => links.find((l) => regex.test(l.title));
+function findExactByNumber(links, prefix, targetNum) {
+  const re = new RegExp(`^${prefix}\\s*0*(\\d+)\\b`, "i");
+  return links.find((l) => {
+    const m = String(l.title || "").trim().match(re);
+    return m && parseInt(m[1], 10) === Number(targetNum);
+  }) || null;
+}
 
+async function resolveByTableChain(openTier, idx, pillarNum, token) {
   const rootLinks = await extractMentionLinksFromPage(ROOT_PAGE_ID, token);
   const lvlNum =
     openTier === "L" ? idx :
@@ -306,8 +312,8 @@ async function resolveByTableChain(openTier, idx, pillarNum, token) {
     openTier === "M" ? Math.ceil(idx / 30) :
     openTier === "W" ? Math.ceil(idx / 120) :
     Math.ceil(idx / 840);
-  const lvlLink = findMatch(rootLinks, new RegExp(`Level\\s*0*${lvlNum}\\b`, "i"));
-  if (openTier === "L") return lvlLink || null;
+  const lvlLink = findExactByNumber(rootLinks, "Level", lvlNum);
+  if (openTier === "L") return lvlLink;
   if (!lvlLink) return null;
 
   const phaseNum =
@@ -316,8 +322,8 @@ async function resolveByTableChain(openTier, idx, pillarNum, token) {
     openTier === "W" ? Math.ceil(idx / 24) :
     Math.ceil(idx / 168);
   const lvlChildren = await extractMentionLinksFromPage(lvlLink.id, token);
-  const phaseLink = findMatch(lvlChildren, new RegExp(`Phase\\s*0*${phaseNum}\\b`, "i"));
-  if (openTier === "P") return phaseLink || null;
+  const phaseLink = findExactByNumber(lvlChildren, "Phase", phaseNum);
+  if (openTier === "P") return phaseLink;
   if (!phaseLink) return null;
 
   const monthNum =
@@ -325,24 +331,24 @@ async function resolveByTableChain(openTier, idx, pillarNum, token) {
     openTier === "W" ? Math.ceil(idx / 4) :
     Math.ceil(idx / 28);
   const phaseChildren = await extractMentionLinksFromPage(phaseLink.id, token);
-  const monthLink = findMatch(phaseChildren, new RegExp(`Month\\s*0*${monthNum}\\b`, "i"));
-  if (openTier === "M") return monthLink || null;
+  const monthLink = findExactByNumber(phaseChildren, "Month", monthNum);
+  if (openTier === "M") return monthLink;
   if (!monthLink) return null;
 
   const weekNum = openTier === "W" ? idx : Math.ceil(idx / 7);
   const monthChildren = await extractMentionLinksFromPage(monthLink.id, token);
-  const weekLink = findMatch(monthChildren, new RegExp(`Week\\s*0*${weekNum}\\b`, "i"));
-  if (openTier === "W") return weekLink || null;
+  const weekLink = findExactByNumber(monthChildren, "Week", weekNum);
+  if (openTier === "W") return weekLink;
   if (!weekLink) return null;
 
   const weekChildren = await extractMentionLinksFromPage(weekLink.id, token);
-  const dayLink = findMatch(weekChildren, new RegExp(`Day\\s*0*${idx}\\b`, "i"));
-  if (openTier === "D") return dayLink || null;
+  const dayLink = findExactByNumber(weekChildren, "Day", idx);
+  if (openTier === "D") return dayLink;
   if (!dayLink) return null;
 
   if (openTier === "PILLAR") {
     const dayChildren = await extractMentionLinksFromPage(dayLink.id, token);
-    const pillarLink = findMatch(dayChildren, new RegExp(`Pillar\\s*0*${pillarNum}\\b`, "i"));
+    const pillarLink = findExactByNumber(dayChildren, "Pillar", pillarNum);
     return pillarLink || dayLink;
   }
   return null;
@@ -475,17 +481,25 @@ module.exports = async function handler(req, res) {
         method: "POST",
         body: { query: queryStr, filter: { value: "page", property: "object" }, page_size: 25 }
       });
-      const pages = sRes.results || [];
-      let match = pages[0];
-      if (openTier === "PILLAR") {
+      const pages = (sRes.results || []).map((p) => ({
+        id: p.id,
+        title: extractTitle(p),
+        url: `https://www.notion.so/${p.id.replace(/-/g, "")}`
+      }));
+      let match = null;
+      if (openTier === "L") match = findExactByNumber(pages, "Level", idx);
+      else if (openTier === "P") match = findExactByNumber(pages, "Phase", idx);
+      else if (openTier === "M") match = findExactByNumber(pages, "Month", idx);
+      else if (openTier === "W") match = findExactByNumber(pages, "Week", idx);
+      else if (openTier === "D") match = findExactByNumber(pages, "Day", idx);
+      else if (openTier === "PILLAR") {
         const dayStr = `Day ${String(idx).padStart(3, "0")}`;
         match =
-          pages.find((p) => extractTitle(p).includes(dayStr) && new RegExp(`Pillar\\s*${pillarNum}`, "i").test(extractTitle(p))) ||
-          pages.find((p) => extractTitle(p).includes(dayStr)) ||
-          pages[0];
+          pages.find((p) => p.title.includes(dayStr) && new RegExp(`Pillar\\s*0*${pillarNum}\\b`, "i").test(p.title)) ||
+          findExactByNumber(pages, "Day", idx);
       }
-      if (match && match.id) {
-        return sendTarget(`https://www.notion.so/${match.id.replace(/-/g, "")}`);
+      if (match && match.url) {
+        return sendTarget(match.url);
       }
       return sendTarget(fallbackRootUrl);
     } catch (err) {
