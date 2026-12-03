@@ -162,9 +162,15 @@ function extractDoneCheckbox(page) {
   return null;
 }
 
-function buildTierLifecycle(completedCount, totalCount, prefix, padLen) {
-  const completed = Math.max(0, Math.min(totalCount, completedCount));
-  const activeNum = completed < totalCount ? completed + 1 : null;
+function buildTierLifecycleFromArray(arr, prefix, padLen) {
+  const totalCount = arr.length;
+  let completed = 0;
+  let firstUnchecked = -1;
+  for (let i = 0; i < totalCount; i++) {
+    if (arr[i]) completed++;
+    else if (firstUnchecked === -1) firstUnchecked = i + 1;
+  }
+  const activeNum = firstUnchecked !== -1 ? firstUnchecked : null;
   const upcomingNum = activeNum && activeNum < totalCount ? activeNum + 1 : null;
   const lockedCount = upcomingNum ? totalCount - upcomingNum : 0;
   const fmt = (n) => (padLen ? String(n).padStart(padLen, "0") : String(n));
@@ -181,25 +187,29 @@ function buildTierLifecycle(completedCount, totalCount, prefix, padLen) {
   };
 }
 
-function buildPayload({ connected, reason, doneDays, streak, _debug }) {
-  const clampedDone = Math.max(0, Math.min(TOTAL_DAYS, doneDays));
-  const pct = (clampedDone / TOTAL_DAYS) * 100;
+function buildPayload({ connected, reason, globalLevels, globalPhases, globalMonths, globalWeeks, globalDays, streak, _debug }) {
+  const levelsArr = globalLevels || new Array(TOTAL_LEVELS).fill(false);
+  const phasesArr = globalPhases || new Array(TOTAL_PHASES).fill(false);
+  const monthsArr = globalMonths || new Array(TOTAL_MONTHS).fill(false);
+  const weeksArr = globalWeeks || new Array(TOTAL_WEEKS).fill(false);
+  const daysArr = globalDays || new Array(TOTAL_DAYS).fill(false);
 
-  const days = buildTierLifecycle(clampedDone, TOTAL_DAYS, "Day", 0);
-  const weeks = buildTierLifecycle(Math.floor(clampedDone / 7), TOTAL_WEEKS, "Week", 3);
-  const months = buildTierLifecycle(Math.floor(clampedDone / 28), TOTAL_MONTHS, "Month", 2);
-  const phases = buildTierLifecycle(Math.floor(clampedDone / 168), TOTAL_PHASES, "Phase", 2);
-  const levels = buildTierLifecycle(Math.floor(clampedDone / 840), TOTAL_LEVELS, "Level", 0);
+  const levels = buildTierLifecycleFromArray(levelsArr, "Level", 0);
+  const phases = buildTierLifecycleFromArray(phasesArr, "Phase", 2);
+  const months = buildTierLifecycleFromArray(monthsArr, "Month", 2);
+  const weeks = buildTierLifecycleFromArray(weeksArr, "Week", 3);
+  const days = buildTierLifecycleFromArray(daysArr, "Day", 0);
 
-  const activeLevelObj = LEVELS[(levels.activeNum || TOTAL_LEVELS) - 1];
+  const doneDays = days.completed;
+  const pct = (doneDays / TOTAL_DAYS) * 100;
 
   return {
     connected,
     reason: reason || null,
-    doneDays: clampedDone,
+    doneDays,
     totalDays: TOTAL_DAYS,
     pct: Number(pct.toFixed(2)),
-    streak: streak ?? clampedDone,
+    streak: streak ?? 0,
     activeCoordinates: `${levels.active} • ${phases.active} • ${months.active} • ${weeks.active}`,
     tiers: { days, weeks, months, phases, levels },
     _debug: _debug || null
@@ -269,12 +279,11 @@ module.exports = async function handler(req, res) {
       allPagesAndRows.push(...rows);
     }
 
+    const globalLevels = new Array(TOTAL_LEVELS).fill(false);
+    const globalPhases = new Array(TOTAL_PHASES).fill(false);
+    const globalMonths = new Array(TOTAL_MONTHS).fill(false);
+    const globalWeeks = new Array(TOTAL_WEEKS).fill(false);
     const globalDays = new Array(TOTAL_DAYS).fill(false);
-    const markRange = (startDay, count) => {
-      for (let d = startDay; d < startDay + count && d <= TOTAL_DAYS; d++) {
-        if (d >= 1) globalDays[d - 1] = true;
-      }
-    };
 
     const checkedSample = [];
     const weeklyRows = [];
@@ -296,7 +305,8 @@ module.exports = async function handler(req, res) {
 
         const lm = norm.match(/^Level\s*([1-5])(?:\s*Done)?$/i);
         if (lm) {
-          markRange((parseInt(lm[1], 10) - 1) * 840 + 1, 840);
+          const idx = parseInt(lm[1], 10);
+          if (idx >= 1 && idx <= TOTAL_LEVELS) globalLevels[idx - 1] = true;
           continue;
         }
 
@@ -304,7 +314,7 @@ module.exports = async function handler(req, res) {
         if (pm) {
           const pIdx = parseInt(pm[1], 10);
           const globalPhase = levelNum ? (levelNum - 1) * 5 + pIdx : pIdx;
-          markRange((globalPhase - 1) * 168 + 1, 168);
+          if (globalPhase >= 1 && globalPhase <= TOTAL_PHASES) globalPhases[globalPhase - 1] = true;
           continue;
         }
 
@@ -312,7 +322,7 @@ module.exports = async function handler(req, res) {
         if (mm) {
           const mIdx = parseInt(mm[1], 10);
           const globalMonth = phaseNum ? (phaseNum - 1) * 6 + mIdx : mIdx;
-          markRange((globalMonth - 1) * 28 + 1, 28);
+          if (globalMonth >= 1 && globalMonth <= TOTAL_MONTHS) globalMonths[globalMonth - 1] = true;
           continue;
         }
 
@@ -320,7 +330,7 @@ module.exports = async function handler(req, res) {
         if (wm) {
           const wIdx = parseInt(wm[1], 10);
           const globalWeek = monthNum ? (monthNum - 1) * 4 + wIdx : wIdx;
-          markRange((globalWeek - 1) * 7 + 1, 7);
+          if (globalWeek >= 1 && globalWeek <= TOTAL_WEEKS) globalWeeks[globalWeek - 1] = true;
           continue;
         }
       }
@@ -330,10 +340,10 @@ module.exports = async function handler(req, res) {
       const doneBox = extractDoneCheckbox(item);
 
       if (doneBox === true) {
-        if (levelNum) markRange((levelNum - 1) * 840 + 1, 840);
-        else if (phaseNum) markRange((phaseNum - 1) * 168 + 1, 168);
-        else if (monthNum) markRange((monthNum - 1) * 28 + 1, 28);
-        else if (weekNum) markRange((weekNum - 1) * 7 + 1, 7);
+        if (levelNum && levelNum >= 1 && levelNum <= TOTAL_LEVELS) globalLevels[levelNum - 1] = true;
+        else if (phaseNum && phaseNum >= 1 && phaseNum <= TOTAL_PHASES) globalPhases[phaseNum - 1] = true;
+        else if (monthNum && monthNum >= 1 && monthNum <= TOTAL_MONTHS) globalMonths[monthNum - 1] = true;
+        else if (weekNum && weekNum >= 1 && weekNum <= TOTAL_WEEKS) globalWeeks[weekNum - 1] = true;
       }
 
       if (hasDayBoxes && weekNum) {
@@ -359,12 +369,10 @@ module.exports = async function handler(req, res) {
       }
     }
 
-    let doneDays = 0;
     let streak = 0;
     let streakBroken = false;
     for (let i = 0; i < TOTAL_DAYS; i++) {
       if (globalDays[i]) {
-        doneDays++;
         if (!streakBroken) streak++;
       } else if (i < maxGlobalDay) {
         streakBroken = true;
@@ -373,7 +381,11 @@ module.exports = async function handler(req, res) {
 
     const payload = buildPayload({
       connected: true,
-      doneDays,
+      globalLevels,
+      globalPhases,
+      globalMonths,
+      globalWeeks,
+      globalDays,
       streak,
       _debug: {
         databasesFound: databases.length,
