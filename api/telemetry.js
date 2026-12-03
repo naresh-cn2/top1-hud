@@ -200,7 +200,7 @@ function buildPayload({ connected, reason, doneDays, streak, _debug }) {
     totalDays: TOTAL_DAYS,
     pct: Number(pct.toFixed(2)),
     streak: streak ?? clampedDone,
-    activeCoordinates: `${levels.active} (${activeLevelObj.name}) • ${phases.active} • ${months.active} • ${weeks.active}`,
+    activeCoordinates: `${levels.active} • ${phases.active} • ${months.active} • ${weeks.active}`,
     tiers: { days, weeks, months, phases, levels },
     _debug: _debug || null
   };
