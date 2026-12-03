@@ -170,11 +170,20 @@ function extractDoneCheckbox(page) {
   return null;
 }
 
-function formatCheckedRanges(arr, prefix, padLen) {
+function findCulpritRanges(arr, prefix, padLen) {
   const fmt = (n) => (padLen ? String(n).padStart(padLen, "0") : String(n));
+  let firstGapIdx = -1;
+  for (let i = 0; i < arr.length; i++) {
+    if (!arr[i]) {
+      firstGapIdx = i;
+      break;
+    }
+  }
+  if (firstGapIdx === -1) return "";
+
   const ranges = [];
   let start = -1;
-  for (let i = 0; i < arr.length; i++) {
+  for (let i = firstGapIdx + 1; i < arr.length; i++) {
     if (arr[i]) {
       if (start === -1) start = i + 1;
     } else if (start !== -1) {
@@ -206,7 +215,7 @@ function buildTierLifecycleFromArray(arr, prefix, padLen) {
   return {
     total: totalCount,
     completed,
-    checkedRanges: formatCheckedRanges(arr, prefix, padLen),
+    culprits: findCulpritRanges(arr, prefix, padLen),
     active: activeNum ? `${prefix} ${fmt(activeNum)}` : "Complete",
     activeNum,
     upcoming: upcomingNum ? `${prefix} ${fmt(upcomingNum)}` : "None",
