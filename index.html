@@ -752,26 +752,13 @@
 
     <!-- HIERARCHY NAVIGATOR -->
     <section class="card" aria-label="Hierarchy Navigator">
-      <div class="section-head">HIERARCHY NAVIGATOR</div>
+      <div class="section-head" style="display:flex;justify-content:space-between;align-items:center;">
+        <span>HIERARCHY NAVIGATOR</span>
+        <span style="font-weight:500;letter-spacing:0.02em;text-transform:none;font-size:0.68rem;">Tap to filter • Double-tap to open Notion page</span>
+      </div>
       <div id="navRows" class="nav-rows"></div>
     </section>
   </main>
-
-  <!-- RIGHT-HAND NOTION SIDE-PEEK DRAWER -->
-  <div id="drawerBackdrop" class="drawer-backdrop"></div>
-  <aside id="sideDrawer" class="side-drawer" aria-label="Notion Side-Peek Drawer">
-    <div class="drawer-head">
-      <span id="drawerCrumb" class="drawer-crumb">L 1 • P 1 • M 1 • W 1 • D 1</span>
-      <div class="drawer-head-actions">
-        <a id="drawerOpenLink" class="drawer-open-link" href="#" target="_blank" rel="noopener noreferrer" style="display: none;">Open in Notion ↗</a>
-        <button id="drawerCloseBtn" class="drawer-close" type="button" aria-label="Close drawer">×</button>
-      </div>
-    </div>
-    <div id="drawerBody" class="drawer-body">
-      <div id="drawerTitle" class="drawer-title">Loading...</div>
-      <div id="drawerContent"></div>
-    </div>
-  </aside>
 
   <script>
     (function () {
@@ -816,156 +803,11 @@
       let selDay = 1;
       let lastActiveKey = "";
 
-      const drawerBackdrop = document.getElementById("drawerBackdrop");
-      const sideDrawer = document.getElementById("sideDrawer");
-      const drawerCloseBtn = document.getElementById("drawerCloseBtn");
-      const drawerCrumb = document.getElementById("drawerCrumb");
-      const drawerTitle = document.getElementById("drawerTitle");
-      const drawerContent = document.getElementById("drawerContent");
-      const drawerOpenLink = document.getElementById("drawerOpenLink");
-
-      function closeSidePeek() {
-        drawerBackdrop.classList.remove("open");
-        sideDrawer.classList.remove("open");
-      }
-
-      drawerBackdrop.addEventListener("click", closeSidePeek);
-      drawerCloseBtn.addEventListener("click", closeSidePeek);
-      document.addEventListener("keydown", (e) => {
-        if (e.key === "Escape") closeSidePeek();
-      });
-
-      async function openSidePeekDrawer(item, fallbackTitle) {
-        drawerCrumb.textContent = `L ${selLevel} • P ${selPhase} • M ${selMonth} • W ${selWeek} • D ${selDay}`;
-        drawerTitle.textContent = (item && item.title) || fallbackTitle || "Notion Item";
-        if (item && item.url) {
-          drawerOpenLink.href = item.url;
-          drawerOpenLink.style.display = "inline-block";
-        } else {
-          drawerOpenLink.style.display = "none";
-        }
-
-        drawerBackdrop.classList.add("open");
-        sideDrawer.classList.add("open");
-
-        if (!item || !item.id) {
-          drawerContent.innerHTML = `<div class="drawer-notes">No linked Notion page ID found for ${fallbackTitle} yet.</div>`;
-          return;
-        }
-
-        drawerContent.innerHTML = `<div class="drawer-notes">Loading live Notion properties...</div>`;
-        try {
-          const res = await fetch(`/api/telemetry?itemId=${encodeURIComponent(item.id)}`, { cache: "no-store" });
-          const detail = await res.json();
-          if (detail.error) {
-            drawerContent.innerHTML = `<div class="drawer-notes">${detail.error}</div>`;
-            return;
-          }
-          drawerTitle.textContent = detail.title || drawerTitle.textContent;
-          if (detail.url) {
-            drawerOpenLink.href = detail.url;
-            drawerOpenLink.style.display = "inline-block";
-          }
-
-          let html = "";
-          if (detail.checkboxes && detail.checkboxes.length > 0) {
-            html += `<div><div class="drawer-section-label">Checkboxes</div><div class="drawer-checks">`;
-            html += detail.checkboxes
-              .map(
-                (cb) => `<label class="drawer-check-row">
-                  <span>${cb.name}</span>
-                  <input type="checkbox" data-prop="${cb.name.replace(/"/g, "&quot;")}" ${cb.checked ? "checked" : ""} />
-                </label>`
-              )
-              .join("");
-            html += `</div></div>`;
-          }
-
-          html += `<div>
-            <div class="drawer-notes-header">
-              <span class="drawer-section-label" style="margin-bottom:0;">NOTES</span>
-              <span id="drawerSaveStatus" class="drawer-save-status">Saved</span>
-            </div>
-            <textarea id="drawerNoteInput" class="drawer-textarea" placeholder="Write unlimited notes here..."></textarea>
-          </div>`;
-
-          drawerContent.innerHTML = html;
-
-          const noteInput = document.getElementById("drawerNoteInput");
-          const saveStatus = document.getElementById("drawerSaveStatus");
-          noteInput.value = detail.noteText || "";
-          const autoResize = () => {
-            noteInput.style.height = "auto";
-            noteInput.style.height = Math.max(160, noteInput.scrollHeight) + "px";
-          };
-          autoResize();
-
-          let saveTimer = null;
-          let lastSavedText = noteInput.value;
-          const persistNote = async () => {
-            if (saveTimer) {
-              clearTimeout(saveTimer);
-              saveTimer = null;
-            }
-            const currentText = noteInput.value;
-            if (currentText === lastSavedText) return;
-            saveStatus.textContent = "Saving...";
-            try {
-              const r = await fetch("/api/telemetry", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                  action: "saveNote",
-                  pageId: detail.id,
-                  noteText: currentText
-                })
-              });
-              const out = await r.json();
-              if (out.ok) {
-                lastSavedText = currentText;
-                saveStatus.textContent = "Saved";
-              } else {
-                saveStatus.textContent = "Error";
-              }
-            } catch (e) {
-              saveStatus.textContent = "Error";
-            }
-          };
-
-          noteInput.addEventListener("input", () => {
-            autoResize();
-            saveStatus.textContent = "Unsaved";
-            if (saveTimer) clearTimeout(saveTimer);
-            saveTimer = setTimeout(persistNote, 800);
-          });
-          noteInput.addEventListener("blur", persistNote);
-
-          drawerContent.querySelectorAll('input[type="checkbox"][data-prop]').forEach((input) => {
-            input.addEventListener("change", async () => {
-              const propName = input.getAttribute("data-prop");
-              const checked = input.checked;
-              input.disabled = true;
-              try {
-                await fetch("/api/telemetry", {
-                  method: "POST",
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({
-                    action: "toggle",
-                    pageId: detail.id,
-                    propName,
-                    checked
-                  })
-                });
-                await fetchTelemetry();
-              } catch (err) {
-                input.checked = !checked;
-              } finally {
-                input.disabled = false;
-              }
-            });
-          });
-        } catch (err) {
-          drawerContent.innerHTML = `<div class="drawer-notes">Failed to load Notion page.</div>`;
+      function openNotionPage(url) {
+        if (!url) return;
+        const win = window.open(url, "_blank", "noopener");
+        if (!win && window.top) {
+          window.top.location.href = url;
         }
       }
 
@@ -1041,34 +883,42 @@
               selMonth = (selPhase - 1) * 6 + 1;
               selWeek = (selMonth - 1) * 4 + 1;
               selDay = (selWeek - 1) * 7 + 1;
-              openSidePeekDrawer(latestNav.levels[idx], `Level ${idx}`);
             } else if (prefix === "P") {
               selPhase = idx;
               selMonth = (selPhase - 1) * 6 + 1;
               selWeek = (selMonth - 1) * 4 + 1;
               selDay = (selWeek - 1) * 7 + 1;
-              openSidePeekDrawer(latestNav.phases[idx], `Phase ${idx}`);
             } else if (prefix === "M") {
               selMonth = idx;
               selWeek = (selMonth - 1) * 4 + 1;
               selDay = (selWeek - 1) * 7 + 1;
-              openSidePeekDrawer(latestNav.months[idx], `Month ${idx}`);
             } else if (prefix === "W") {
               selWeek = idx;
               selDay = (selWeek - 1) * 7 + 1;
-              openSidePeekDrawer(latestNav.weeks[idx], `Week ${idx}`);
             } else if (prefix === "D") {
               selDay = idx;
-              openSidePeekDrawer(latestNav.days[idx], `Day ${idx}`);
             }
             renderNavigator();
           });
+
+          btn.addEventListener("dblclick", () => {
+            const idx = parseInt(btn.getAttribute("data-idx"), 10);
+            const prefix = btn.getAttribute("data-prefix");
+            const mapByPrefix = {
+              L: latestNav.levels,
+              P: latestNav.phases,
+              M: latestNav.months,
+              W: latestNav.weeks,
+              D: latestNav.days
+            };
+            const item = mapByPrefix[prefix] && mapByPrefix[prefix][idx];
+            if (item && item.url) openNotionPage(item.url);
+          });
         });
 
-        navRowsEl.querySelectorAll(".nav-pill[data-pillar-url]").forEach((btn, i) => {
-          btn.addEventListener("click", () => {
-            const p = (latestNav.pillars && latestNav.pillars[i]) || { title: btn.textContent, url: btn.getAttribute("data-pillar-url") };
-            openSidePeekDrawer(p, btn.textContent);
+        navRowsEl.querySelectorAll(".nav-pill[data-pillar-url]").forEach((btn) => {
+          btn.addEventListener("dblclick", () => {
+            openNotionPage(btn.getAttribute("data-pillar-url"));
           });
         });
       }
