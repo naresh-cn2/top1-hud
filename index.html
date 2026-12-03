@@ -476,9 +476,10 @@
         }
       }
 
-      async function fetchTelemetry() {
+      async function fetchTelemetry(force = false) {
         try {
-          const res = await fetch("/api/telemetry", { cache: "no-store" });
+          const url = force ? "/api/telemetry?force=1" : "/api/telemetry";
+          const res = await fetch(url, force ? { cache: "no-store" } : undefined);
           const data = await res.json();
           renderTelemetry(data);
         } catch (err) {
@@ -486,9 +487,13 @@
         }
       }
 
-      document.getElementById("syncNowBtn").addEventListener("click", fetchTelemetry);
-      fetchTelemetry();
-      setInterval(fetchTelemetry, 15000);
+      document.getElementById("syncNowBtn").addEventListener("click", () => fetchTelemetry(true));
+      fetchTelemetry(false);
+      setInterval(() => {
+        if (document.visibilityState === "visible") {
+          fetchTelemetry(false);
+        }
+      }, 60000);
     })();
   </script>
 </body>

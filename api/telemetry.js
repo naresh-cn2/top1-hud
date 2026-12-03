@@ -15,7 +15,10 @@ const LEVELS = [
   { num: 5, name: "Top 1 Mastery" }
 ];
 
-async function notionFetch(path, token, options = {}) {
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function notionFetchWithRetry(path, token, options = {}, attempt = 0) {
+  await sleep(350);
   const res = await fetch(`${NOTION_API}${path}`, {
     method: options.method || "GET",
     headers: {
@@ -25,6 +28,13 @@ async function notionFetch(path, token, options = {}) {
     },
     body: options.body ? JSON.stringify(options.body) : undefined
   });
+
+  if (res.status === 429 && attempt < 3) {
+    const retryAfterSec = parseFloat(res.headers.get("retry-after") || "1");
+    await sleep(Math.max(500, retryAfterSec * 1000));
+    return notionFetchWithRetry(path, token, options, attempt + 1);
+  }
+
   if (!res.ok) {
     const text = await res.text();
     throw new Error(`Notion API ${res.status}: ${text.slice(0, 160)}`);
@@ -32,30 +42,58 @@ async function notionFetch(path, token, options = {}) {
   return res.json();
 }
 
-async function notionSearchAll(token) {
-  const all = [];
-  let cursor = undefined;
-  let hasMore = true;
-  while (hasMore) {
-    const body = { page_size: 100 };
-    if (cursor) body.start_cursor = cursor;
-    const res = await notionFetch("/search", token, { method: "POST", body });
-    all.push(...(res.results || []));
-    hasMore = Boolean(res.has_more && res.next_cursor);
-    cursor = res.next_cursor;
-  }
-  return all;
+async function discoverDatabases(token) {
+  const res = await notionFetchWithRetry("/search", token, {
+    method: "POST",
+    body: {
+      filter: { value: "database", property: "object" },
+      page_size: 100
+    }
+  });
+  return res.results || [];
 }
 
-async function queryDatabaseAll(dbId, token) {
+function getTitlePropertyName(db) {
+  const props = db.properties || {};
+  for (const key of Object.keys(props)) {
+    if (props[key] && props[key].type === "title") return key;
+  }
+  return "Name";
+}
+
+function hasAnyCheckedBox(row) {
+  const props = row.properties || {};
+  for (const key of Object.keys(props)) {
+    const p = props[key];
+    if (p && p.type === "checkbox" && p.checkbox === true) return true;
+  }
+  return false;
+}
+
+async function queryDatabasePruned(db, token) {
   const all = [];
   let cursor = undefined;
   let hasMore = true;
+  const titleProp = getTitlePropertyName(db);
+
   while (hasMore) {
-    const body = { page_size: 100 };
+    const body = {
+      page_size: 100,
+      sorts: [{ property: titleProp, direction: "ascending" }]
+    };
     if (cursor) body.start_cursor = cursor;
-    const res = await notionFetch(`/databases/${dbId}/query`, token, { method: "POST", body });
-    all.push(...(res.results || []));
+
+    const res = await notionFetchWithRetry(`/databases/${db.id}/query`, token, {
+      method: "POST",
+      body
+    });
+    const batch = res.results || [];
+    all.push(...batch);
+
+    // Stop paginating once we hit a batch with zero checked boxes
+    const anyChecked = batch.some(hasAnyCheckedBox);
+    if (!anyChecked) break;
+
     hasMore = Boolean(res.has_more && res.next_cursor);
     cursor = res.next_cursor;
   }
@@ -147,7 +185,15 @@ function buildPayload({ connected, reason, doneDays, streak, feed }) {
 }
 
 module.exports = async function handler(req, res) {
-  res.setHeader("Cache-Control", "no-store, max-age=0");
+  const isForce =
+    (req.query && req.query.force === "1") ||
+    String(req.url || "").includes("force=1");
+
+  if (isForce) {
+    res.setHeader("Cache-Control", "no-store, max-age=0");
+  } else {
+    res.setHeader("Cache-Control", "public, s-maxage=30, stale-while-revalidate=60");
+  }
 
   const token = process.env.NOTION_TOKEN;
   if (!token) {
@@ -164,14 +210,13 @@ module.exports = async function handler(req, res) {
   }
 
   try {
-    const results = await notionSearchAll(token);
-    const databases = results.filter((r) => r.object === "database");
+    const databases = await discoverDatabases(token);
 
-    if (databases.length === 0 && results.length === 0) {
+    if (databases.length === 0) {
       return res.status(200).json(
         buildPayload({
           connected: false,
-          reason: "No pages or databases shared with this Notion integration",
+          reason: "No databases shared with this Notion integration",
           doneDays: 0,
           streak: 0,
           feed: []
@@ -179,9 +224,11 @@ module.exports = async function handler(req, res) {
       );
     }
 
-    const dbRowsArrays = await Promise.all(
-      databases.map((db) => queryDatabaseAll(db.id, token).catch(() => []))
-    );
+    const dbRowsArrays = [];
+    for (const db of databases) {
+      const rows = await queryDatabasePruned(db, token).catch(() => []);
+      dbRowsArrays.push(rows);
+    }
 
     const weeklyRows = [];
     const feedCandidates = [];
