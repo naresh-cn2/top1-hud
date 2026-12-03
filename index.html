@@ -448,7 +448,7 @@
           <circle id="ringFg" class="ring-fg" cx="50" cy="50" r="35"></circle>
           <circle class="ring-inner-disc" cx="50" cy="50" r="28"></circle>
         </svg>
-        <div id="ringPct" class="ring-label">0.00%</div>
+        <div id="ringPct" class="ring-label">0%</div>
       </div>
 
       <div class="header-meta">
@@ -568,7 +568,7 @@
         for (let i = 0; i < tickLines.length; i++) {
           tickLines[i].classList.toggle("lit", i < litTicks);
         }
-        document.getElementById("ringPct").textContent = `${data.pct.toFixed(2)}%`;
+        document.getElementById("ringPct").textContent = `${Math.round(data.pct)}%`;
         document.getElementById("flameNumber").textContent = fmtInt(data.streak);
         document.getElementById("dayCount").textContent = `DAY ${fmtInt(data.doneDays)} / ${fmtInt(data.totalDays)}`;
         document.getElementById("activeCoords").textContent = data.activeCoordinates;
