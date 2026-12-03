@@ -377,24 +377,6 @@
         </tbody>
       </table>
     </section>
-
-    <!-- LIVE WORKSPACE FEED -->
-    <section class="card" aria-label="Live Workspace Feed">
-      <div class="section-head">LIVE WORKSPACE FEED (TRACKER PAGES)</div>
-      <table class="feed-table">
-        <thead>
-          <tr>
-            <th>Tracker Page</th>
-            <th style="text-align: right;">Lifecycle State</th>
-          </tr>
-        </thead>
-        <tbody id="feedBody">
-          <tr>
-            <td colspan="2" style="color: var(--text-muted);">Awaiting Notion sync...</td>
-          </tr>
-        </tbody>
-      </table>
-    </section>
   </main>
 
   <script>
@@ -458,22 +440,6 @@
             </tr>`
           )
           .join("");
-
-        const feedBody = document.getElementById("feedBody");
-        if (!data.feed || data.feed.length === 0) {
-          feedBody.innerHTML = `<tr><td colspan="2" style="color: var(--text-muted);">${
-            data.connected ? "No tracker pages found." : "Connect NOTION_TOKEN in Vercel to stream live workspace updates."
-          }</td></tr>`;
-        } else {
-          feedBody.innerHTML = data.feed
-            .map(
-              (item) => `<tr>
-                <td>${item.title}</td>
-                <td style="text-align: right;"><span class="pill ${statusPillClass(item.status)}">${item.status}</span></td>
-              </tr>`
-            )
-            .join("");
-        }
       }
 
       async function fetchTelemetry(force = false) {
