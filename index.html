@@ -429,7 +429,6 @@
         <span id="statusText">CONNECTING TO NOTION...</span>
         <span id="statusReason" class="status-reason"></span>
       </div>
-      <button id="syncNowBtn" class="btn-ghost" type="button">Refresh</button>
     </section>
 
     <!-- TOP TELEMETRY HEADER -->
@@ -596,10 +595,9 @@
           .join("");
       }
 
-      async function fetchTelemetry(force = false) {
+      async function fetchTelemetry() {
         try {
-          const url = force ? "/api/telemetry?force=1" : "/api/telemetry";
-          const res = await fetch(url, force ? { cache: "no-store" } : undefined);
+          const res = await fetch("/api/telemetry", { cache: "no-store" });
           const data = await res.json();
           renderTelemetry(data);
         } catch (err) {
@@ -607,13 +605,17 @@
         }
       }
 
-      document.getElementById("syncNowBtn").addEventListener("click", () => fetchTelemetry(true));
-      fetchTelemetry(false);
+      fetchTelemetry();
       setInterval(() => {
         if (document.visibilityState === "visible") {
-          fetchTelemetry(false);
+          fetchTelemetry();
         }
-      }, 60000);
+      }, 5000);
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible") {
+          fetchTelemetry();
+        }
+      });
     })();
   </script>
 </body>

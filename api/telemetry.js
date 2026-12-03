@@ -206,16 +206,13 @@ function buildPayload({ connected, reason, doneDays, streak, _debug }) {
   };
 }
 
-module.exports = async function handler(req, res) {
-  const isForce =
-    (req.query && req.query.force === "1") ||
-    String(req.url || "").includes("force=1");
+const CACHE_TTL_MS = 4000;
+let cachedPayload = null;
+let cachedAt = 0;
+let inFlightPromise = null;
 
-  if (isForce) {
-    res.setHeader("Cache-Control", "no-store, max-age=0");
-  } else {
-    res.setHeader("Cache-Control", "public, s-maxage=30, stale-while-revalidate=60");
-  }
+module.exports = async function handler(req, res) {
+  res.setHeader("Cache-Control", "public, s-maxage=4, stale-while-revalidate=8");
 
   const token = process.env.NOTION_TOKEN;
   if (!token) {
@@ -230,19 +227,39 @@ module.exports = async function handler(req, res) {
     });
   }
 
-  try {
+  const now = Date.now();
+  if (cachedPayload && now - cachedAt < CACHE_TTL_MS) {
+    return res.status(200).json(cachedPayload);
+  }
+
+  if (inFlightPromise) {
+    try {
+      const payload = await inFlightPromise;
+      return res.status(200).json(payload);
+    } catch (err) {
+      return res.status(500).json({
+        ...buildPayload({
+          connected: false,
+          reason: err.message || "Notion sync error",
+          doneDays: 0,
+          streak: 0
+        }),
+        error: err.message || "Notion sync error"
+      });
+    }
+  }
+
+  inFlightPromise = (async () => {
     const { databases, pages } = await discoverWorkspace(token);
 
     if (databases.length === 0 && pages.length === 0) {
-      return res.status(200).json(
-        buildPayload({
-          connected: false,
-          reason: "No pages or databases shared with this Notion integration",
-          doneDays: 0,
-          streak: 0,
-          _debug: { databasesFound: 0, pagesScanned: 0, checkedPropertiesSample: [] }
-        })
-      );
+      return buildPayload({
+        connected: false,
+        reason: "No pages or databases shared with this Notion integration",
+        doneDays: 0,
+        streak: 0,
+        _debug: { databasesFound: 0, pagesScanned: 0, checkedPropertiesSample: [] }
+      });
     }
 
     const allPagesAndRows = [...pages];
@@ -354,18 +371,24 @@ module.exports = async function handler(req, res) {
       }
     }
 
-    return res.status(200).json(
-      buildPayload({
-        connected: true,
-        doneDays,
-        streak,
-        _debug: {
-          databasesFound: databases.length,
-          pagesScanned: allPagesAndRows.length,
-          checkedPropertiesSample: checkedSample
-        }
-      })
-    );
+    const payload = buildPayload({
+      connected: true,
+      doneDays,
+      streak,
+      _debug: {
+        databasesFound: databases.length,
+        pagesScanned: allPagesAndRows.length,
+        checkedPropertiesSample: checkedSample
+      }
+    });
+    cachedPayload = payload;
+    cachedAt = Date.now();
+    return payload;
+  })();
+
+  try {
+    const payload = await inFlightPromise;
+    return res.status(200).json(payload);
   } catch (err) {
     return res.status(500).json({
       ...buildPayload({
@@ -376,5 +399,7 @@ module.exports = async function handler(req, res) {
       }),
       error: err.message || "Notion sync error"
     });
+  } finally {
+    inFlightPromise = null;
   }
 };
