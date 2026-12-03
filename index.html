@@ -617,7 +617,7 @@
       let selMonth = 1;
       let selWeek = 1;
       let selDay = 1;
-      let navInitialized = false;
+      let lastActiveKey = "";
 
       function openNotionSidePeek(url) {
         if (!url) return;
@@ -780,13 +780,21 @@
         if (data.navigator) {
           latestNav = data.navigator;
         }
-        if (!navInitialized && data.tiers) {
-          selLevel = data.tiers.levels.activeNum || 1;
-          selPhase = data.tiers.phases.activeNum || 1;
-          selMonth = data.tiers.months.activeNum || 1;
-          selWeek = data.tiers.weeks.activeNum || 1;
-          selDay = data.tiers.days.activeNum || 1;
-          navInitialized = true;
+        if (data.tiers) {
+          const activeL = data.tiers.levels.activeNum || 1;
+          const activeP = data.tiers.phases.activeNum || 1;
+          const activeM = data.tiers.months.activeNum || 1;
+          const activeW = data.tiers.weeks.activeNum || 1;
+          const activeD = data.tiers.days.activeNum || 1;
+          const activeKey = `${activeL}-${activeP}-${activeM}-${activeW}-${activeD}`;
+          if (activeKey !== lastActiveKey) {
+            lastActiveKey = activeKey;
+            selLevel = activeL;
+            selPhase = activeP;
+            selMonth = activeM;
+            selWeek = activeW;
+            selDay = activeD;
+          }
         }
         renderNavigator();
       }
