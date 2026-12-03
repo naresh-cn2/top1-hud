@@ -588,7 +588,7 @@
               <td style="font-weight: 600;">${r.label}</td>
               <td>
                 <span class="pill pill-completed">${fmtInt(r.d.completed)} / ${fmtInt(r.d.total)}</span>
-                ${r.d.culprits ? `<div class="mono" style="font-size:0.68rem;color:#f87171;margin-top:3px;">Culprit: ${r.d.culprits}</div>` : ""}
+                ${r.d.culprits ? `<div class="mono" style="font-size:0.68rem;color:#f87171;margin-top:3px;">${r.d.culprits}</div>` : ""}
               </td>
               <td><span class="pill pill-active">${r.d.active}</span></td>
               <td><span class="pill pill-upcoming">${r.d.upcoming}</span></td>

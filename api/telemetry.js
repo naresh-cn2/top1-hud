@@ -240,6 +240,9 @@ function buildPayload({ connected, reason, globalLevels, globalPhases, globalMon
 
   const doneDays = days.completed;
   const pct = (doneDays / TOTAL_DAYS) * 100;
+  const anyTierOutOfSequence = Boolean(
+    levels.culprits || phases.culprits || months.culprits || weeks.culprits || days.culprits
+  );
 
   return {
     connected,
@@ -247,7 +250,7 @@ function buildPayload({ connected, reason, globalLevels, globalPhases, globalMon
     doneDays,
     totalDays: TOTAL_DAYS,
     pct: Number(pct.toFixed(2)),
-    streak: streak ?? 0,
+    streak: anyTierOutOfSequence ? 0 : (streak ?? 0),
     activeCoordinates: `${levels.active} • ${phases.active} • ${months.active} • ${weeks.active}`,
     tiers: { days, weeks, months, phases, levels },
     _debug: _debug || null
