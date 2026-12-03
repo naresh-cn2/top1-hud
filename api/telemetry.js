@@ -3,7 +3,7 @@ const NOTION_VERSION = "2022-06-28";
 
 const TOTAL_DAYS = 4200;
 const TOTAL_WEEKS = 600;
-const TOTAL_MONTHS = 140;
+const TOTAL_MONTHS = 150;
 const TOTAL_PHASES = 25;
 const TOTAL_LEVELS = 5;
 
@@ -165,7 +165,7 @@ function buildPayload({ connected, reason, doneDays, streak, feed }) {
 
   const days = buildTierLifecycle(clampedDone, TOTAL_DAYS, "Day", 0);
   const weeks = buildTierLifecycle(Math.floor(clampedDone / 7), TOTAL_WEEKS, "Week", 3);
-  const months = buildTierLifecycle(Math.floor(clampedDone / 30), TOTAL_MONTHS, "Month", 2);
+  const months = buildTierLifecycle(Math.floor(clampedDone / 28), TOTAL_MONTHS, "Month", 2);
   const phases = buildTierLifecycle(Math.floor(clampedDone / 168), TOTAL_PHASES, "Phase", 2);
   const levels = buildTierLifecycle(Math.floor(clampedDone / 840), TOTAL_LEVELS, "Level", 0);
 
