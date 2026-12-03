@@ -622,12 +622,36 @@
       cursor: pointer;
     }
 
-    .drawer-notes {
+    .drawer-notes-header {
       display: flex;
-      flex-direction: column;
-      gap: 6px;
-      font-size: 0.78rem;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
+    }
+
+    .drawer-save-status {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
       color: var(--text-muted);
+    }
+
+    .drawer-textarea {
+      width: 100%;
+      min-height: 160px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px 12px;
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 0.82rem;
+      line-height: 1.5;
+      resize: vertical;
+      outline: none;
+    }
+
+    .drawer-textarea:focus {
+      border-color: var(--blue);
     }
 
     @media (max-width: 760px) {
@@ -857,17 +881,64 @@
             html += `</div></div>`;
           }
 
-          if (detail.summaryBlocks && detail.summaryBlocks.length > 0) {
-            html += `<div><div class="drawer-section-label">Page Notes</div><div class="drawer-notes">`;
-            html += detail.summaryBlocks.map((b) => `<div>${b.text}</div>`).join("");
-            html += `</div></div>`;
-          }
-
-          if (!html) {
-            html = `<div class="drawer-notes">No checkboxes or text blocks found on this page.</div>`;
-          }
+          html += `<div>
+            <div class="drawer-notes-header">
+              <span class="drawer-section-label" style="margin-bottom:0;">NOTES</span>
+              <span id="drawerSaveStatus" class="drawer-save-status">Saved</span>
+            </div>
+            <textarea id="drawerNoteInput" class="drawer-textarea" placeholder="Write unlimited notes here..."></textarea>
+          </div>`;
 
           drawerContent.innerHTML = html;
+
+          const noteInput = document.getElementById("drawerNoteInput");
+          const saveStatus = document.getElementById("drawerSaveStatus");
+          noteInput.value = detail.noteText || "";
+          const autoResize = () => {
+            noteInput.style.height = "auto";
+            noteInput.style.height = Math.max(160, noteInput.scrollHeight) + "px";
+          };
+          autoResize();
+
+          let saveTimer = null;
+          let lastSavedText = noteInput.value;
+          const persistNote = async () => {
+            if (saveTimer) {
+              clearTimeout(saveTimer);
+              saveTimer = null;
+            }
+            const currentText = noteInput.value;
+            if (currentText === lastSavedText) return;
+            saveStatus.textContent = "Saving...";
+            try {
+              const r = await fetch("/api/telemetry", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  action: "saveNote",
+                  pageId: detail.id,
+                  noteText: currentText
+                })
+              });
+              const out = await r.json();
+              if (out.ok) {
+                lastSavedText = currentText;
+                saveStatus.textContent = "Saved";
+              } else {
+                saveStatus.textContent = "Error";
+              }
+            } catch (e) {
+              saveStatus.textContent = "Error";
+            }
+          };
+
+          noteInput.addEventListener("input", () => {
+            autoResize();
+            saveStatus.textContent = "Unsaved";
+            if (saveTimer) clearTimeout(saveTimer);
+            saveTimer = setTimeout(persistNote, 800);
+          });
+          noteInput.addEventListener("blur", persistNote);
 
           drawerContent.querySelectorAll('input[type="checkbox"][data-prop]').forEach((input) => {
             input.addEventListener("change", async () => {

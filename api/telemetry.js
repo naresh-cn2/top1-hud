@@ -299,7 +299,35 @@ module.exports = async function handler(req, res) {
           checked: Boolean(body.checked)
         });
       }
-      return res.status(400).json({ ok: false, error: "Invalid toggle payload" });
+      if (body.action === "saveNote" && body.pageId) {
+        const noteText = String(body.noteText || "");
+        const existing = await notionFetchWithRetry(`/blocks/${body.pageId}/children?page_size=100`, token).catch(() => ({ results: [] }));
+        for (const b of existing.results || []) {
+          if (b.type === "paragraph") {
+            await notionFetchWithRetry(`/blocks/${b.id}`, token, { method: "DELETE" }).catch(() => null);
+          }
+        }
+        const chunks = [];
+        for (let i = 0; i < noteText.length; i += 1900) {
+          chunks.push(noteText.slice(i, i + 1900));
+        }
+        if (chunks.length > 0) {
+          await notionFetchWithRetry(`/blocks/${body.pageId}/children`, token, {
+            method: "PATCH",
+            body: {
+              children: chunks.map((chunk) => ({
+                object: "block",
+                type: "paragraph",
+                paragraph: {
+                  rich_text: [{ type: "text", text: { content: chunk } }]
+                }
+              }))
+            }
+          });
+        }
+        return res.status(200).json({ ok: true });
+      }
+      return res.status(400).json({ ok: false, error: "Invalid action payload" });
     } catch (err) {
       return res.status(500).json({ ok: false, error: err.message || "Toggle failed" });
     }
@@ -323,13 +351,13 @@ module.exports = async function handler(req, res) {
           checkboxes.push({ name: key, checked: Boolean(p.checkbox) });
         }
       }
+      checkboxes.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }));
 
-      const summaryBlocks = [];
+      const noteParagraphs = [];
       for (const b of blocksRes.results || []) {
-        const contentObj = b[b.type];
-        if (contentObj && Array.isArray(contentObj.rich_text)) {
-          const text = contentObj.rich_text.map((t) => t.plain_text).join("").trim();
-          if (text) summaryBlocks.push({ type: b.type, text });
+        if (b.type === "paragraph" && b.paragraph && Array.isArray(b.paragraph.rich_text)) {
+          const text = b.paragraph.rich_text.map((t) => t.plain_text).join("");
+          if (text) noteParagraphs.push(text);
         }
       }
 
@@ -338,7 +366,7 @@ module.exports = async function handler(req, res) {
         title: extractTitle(page),
         url: page.url || `https://www.notion.so/${page.id.replace(/-/g, "")}`,
         checkboxes,
-        summaryBlocks: summaryBlocks.slice(0, 12)
+        noteText: noteParagraphs.join("\n\n")
       });
     } catch (err) {
       return res.status(500).json({ error: err.message || "Failed to load Notion item" });
