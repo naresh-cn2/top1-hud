@@ -965,6 +965,7 @@
 
       function renderNavigator() {
         const navRowsEl = document.getElementById("navRows");
+        if (!navRowsEl) return;
         const phaseStart = (selLevel - 1) * 5 + 1;
         const monthStart = (selPhase - 1) * 6 + 1;
         const weekStart = (selMonth - 1) * 4 + 1;
