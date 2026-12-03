@@ -337,6 +337,8 @@ module.exports = async function handler(req, res) {
   const openTier = (req.query && req.query.openTier) || null;
   if (openTier) {
     res.setHeader("Cache-Control", "no-store");
+    const isJson = req.query && req.query.format === "json";
+    const sendTarget = (url) => (isJson ? res.status(200).json({ url }) : res.redirect(302, url));
     const fallbackRootUrl = `https://www.notion.so/${ROOT_PAGE_ID.replace(/-/g, "")}`;
     try {
       const idx = parseInt(req.query.index || "1", 10);
@@ -346,25 +348,25 @@ module.exports = async function handler(req, res) {
       const nav = cachedPayload && cachedPayload.navigator;
       if (nav) {
         if (openTier === "L" && nav.levels && nav.levels[idx] && nav.levels[idx].url) {
-          return res.redirect(302, nav.levels[idx].url);
+          return sendTarget(nav.levels[idx].url);
         }
         if (openTier === "P" && nav.phases && nav.phases[idx] && nav.phases[idx].url) {
-          return res.redirect(302, nav.phases[idx].url);
+          return sendTarget(nav.phases[idx].url);
         }
         if (openTier === "M" && nav.months && nav.months[idx] && nav.months[idx].url) {
-          return res.redirect(302, nav.months[idx].url);
+          return sendTarget(nav.months[idx].url);
         }
         if (openTier === "W" && nav.weeks && nav.weeks[idx] && nav.weeks[idx].url) {
-          return res.redirect(302, nav.weeks[idx].url);
+          return sendTarget(nav.weeks[idx].url);
         }
         if (openTier === "D" && nav.days && nav.days[idx] && nav.days[idx].url) {
-          return res.redirect(302, nav.days[idx].url);
+          return sendTarget(nav.days[idx].url);
         }
         if (openTier === "PILLAR") {
           const dp = nav.dayPillars && nav.dayPillars[idx] && nav.dayPillars[idx][pillarNum];
-          if (dp && dp.url) return res.redirect(302, dp.url);
+          if (dp && dp.url) return sendTarget(dp.url);
           if (nav.days && nav.days[idx] && nav.days[idx].url) {
-            return res.redirect(302, nav.days[idx].url);
+            return sendTarget(nav.days[idx].url);
           }
         }
       }
@@ -392,11 +394,11 @@ module.exports = async function handler(req, res) {
           pages[0];
       }
       if (match && match.id) {
-        return res.redirect(302, `https://www.notion.so/${match.id.replace(/-/g, "")}`);
+        return sendTarget(`https://www.notion.so/${match.id.replace(/-/g, "")}`);
       }
-      return res.redirect(302, fallbackRootUrl);
+      return sendTarget(fallbackRootUrl);
     } catch (err) {
-      return res.redirect(302, fallbackRootUrl);
+      return sendTarget(fallbackRootUrl);
     }
   }
 

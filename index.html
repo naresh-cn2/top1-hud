@@ -819,6 +819,29 @@
         }
       }
 
+      async function resolvePillUrl(prefix, idx, pillarNum) {
+        const qs = `/api/telemetry?openTier=${encodeURIComponent(prefix)}&index=${encodeURIComponent(idx)}&pillar=${encodeURIComponent(pillarNum || 0)}&format=json`;
+        try {
+          const r = await fetch(qs);
+          const d = await r.json();
+          if (d && d.url) {
+            if (prefix === "PILLAR") {
+              if (!latestNav.dayPillars) latestNav.dayPillars = {};
+              if (!latestNav.dayPillars[idx]) latestNav.dayPillars[idx] = {};
+              latestNav.dayPillars[idx][pillarNum] = { index: pillarNum, url: d.url };
+            } else {
+              const mapKey = { L: "levels", P: "phases", M: "months", W: "weeks", D: "days" }[prefix];
+              if (mapKey) {
+                if (!latestNav[mapKey]) latestNav[mapKey] = {};
+                latestNav[mapKey][idx] = { ...(latestNav[mapKey][idx] || {}), index: idx, url: d.url };
+              }
+            }
+            return d.url;
+          }
+        } catch (e) {}
+        return null;
+      }
+
       function renderNavigator() {
         const navRowsEl = document.getElementById("navRows");
         if (!navRowsEl) return;
@@ -834,7 +857,7 @@
             if (idx > maxIdx) break;
             const isSel = idx === selectedIdx;
             const entry = mapObj && mapObj[idx];
-            const href = (entry && entry.url) || `/api/telemetry?openTier=${prefix}&index=${idx}`;
+            const href = (entry && entry.url) || "#";
             arr.push(
               `<a href="${href}" target="_blank" rel="noopener" class="nav-pill ${isSel ? "selected" : ""}" data-idx="${idx}" data-prefix="${prefix}">${prefix} ${idx}</a>`
             );
@@ -847,7 +870,7 @@
         const pillars = [1, 2, 3].map((pNum) => {
           const dp = dayPillarMap[pNum];
           const fp = fallbackPillars[pNum - 1];
-          const url = (dp && dp.url) || (fp && fp.url) || `/api/telemetry?openTier=PILLAR&index=${selDay}&pillar=${pNum}`;
+          const url = (dp && dp.url) || (fp && fp.url) || "#";
           const title = (dp && dp.title) || (fp && fp.title) || `Pillar ${pNum}`;
           return { index: pNum, title, url };
         });
@@ -913,19 +936,35 @@
             renderNavigator();
           });
 
-          btn.addEventListener("dblclick", (e) => {
+          btn.addEventListener("dblclick", async (e) => {
             e.preventDefault();
-            openNotionPage(btn.getAttribute("href"));
+            let targetUrl = btn.getAttribute("href");
+            if (!targetUrl || !targetUrl.startsWith("https://www.notion.so/")) {
+              const idx = parseInt(btn.getAttribute("data-idx"), 10);
+              const prefix = btn.getAttribute("data-prefix");
+              targetUrl = await resolvePillUrl(prefix, idx, 0);
+              if (targetUrl) btn.setAttribute("href", targetUrl);
+            }
+            if (targetUrl && targetUrl.startsWith("https://www.notion.so/")) {
+              openNotionPage(targetUrl);
+            }
           });
         });
 
-        navRowsEl.querySelectorAll(".nav-pill[data-pillar-url]").forEach((btn) => {
+        navRowsEl.querySelectorAll(".nav-pill[data-pillar-url]").forEach((btn, i) => {
           btn.addEventListener("click", (e) => {
             e.preventDefault();
           });
-          btn.addEventListener("dblclick", (e) => {
+          btn.addEventListener("dblclick", async (e) => {
             e.preventDefault();
-            openNotionPage(btn.getAttribute("href"));
+            let targetUrl = btn.getAttribute("href");
+            if (!targetUrl || !targetUrl.startsWith("https://www.notion.so/")) {
+              targetUrl = await resolvePillUrl("PILLAR", selDay, i + 1);
+              if (targetUrl) btn.setAttribute("href", targetUrl);
+            }
+            if (targetUrl && targetUrl.startsWith("https://www.notion.so/")) {
+              openNotionPage(targetUrl);
+            }
           });
         });
       }
