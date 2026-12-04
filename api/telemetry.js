@@ -577,65 +577,74 @@ async function extractChildTableLinks(pageId, token) {
     }
   }
 
-  // Handle GET /api/telemetry?links=1 (deterministic tree traversal for L, P, M, W)
+  // Handle GET /api/telemetry?resolve=<tier>&num=<globalNum> (sub-second on-demand path resolver)
+  const resolveTier = (req.query && req.query.resolve) || null;
+  if (resolveTier) {
+    res.setHeader("Cache-Control", "public, s-maxage=86400, stale-while-revalidate=604800");
+    try {
+      const num = parseInt(req.query.num || "1", 10);
+      const lvlIds = await extractChildTableLinks(ROOT_PAGE_ID, token);
+      let targetId = null;
+
+      if (resolveTier === "L") {
+        targetId = lvlIds[num - 1] || null;
+      } else if (resolveTier === "P") {
+        const lvl = Math.ceil(num / 5);
+        const pSlot = (num - 1) % 5;
+        const pIds = lvlIds[lvl - 1] ? await extractChildTableLinks(lvlIds[lvl - 1], token) : [];
+        targetId = pIds[pSlot] || null;
+      } else if (resolveTier === "M") {
+        const lvl = Math.ceil(num / 30);
+        const remM = (num - 1) % 30;
+        const pSlot = Math.floor(remM / 6);
+        const mSlot = remM % 6;
+        const pIds = lvlIds[lvl - 1] ? await extractChildTableLinks(lvlIds[lvl - 1], token) : [];
+        const mIds = pIds[pSlot] ? await extractChildTableLinks(pIds[pSlot], token) : [];
+        targetId = mIds[mSlot] || null;
+      } else if (resolveTier === "W") {
+        const lvl = Math.ceil(num / 120);
+        const remW = (num - 1) % 120;
+        const pSlot = Math.floor(remW / 24);
+        const remM = remW % 24;
+        const mSlot = Math.floor(remM / 4);
+        const wSlot = remM % 4;
+        const pIds = lvlIds[lvl - 1] ? await extractChildTableLinks(lvlIds[lvl - 1], token) : [];
+        const mIds = pIds[pSlot] ? await extractChildTableLinks(pIds[pSlot], token) : [];
+        const wIds = mIds[mSlot] ? await extractChildTableLinks(mIds[mSlot], token) : [];
+        targetId = wIds[wSlot] || null;
+      } else if (resolveTier === "D") {
+        const lvl = Math.ceil(num / 840);
+        const remD = (num - 1) % 840;
+        const pSlot = Math.floor(remD / 168);
+        const remP = remD % 168;
+        const mSlot = Math.floor(remP / 28);
+        const remM = remP % 28;
+        const wSlot = Math.floor(remM / 7);
+        const dSlot = remM % 7;
+        const pIds = lvlIds[lvl - 1] ? await extractChildTableLinks(lvlIds[lvl - 1], token) : [];
+        const mIds = pIds[pSlot] ? await extractChildTableLinks(pIds[pSlot], token) : [];
+        const wIds = mIds[mSlot] ? await extractChildTableLinks(mIds[mSlot], token) : [];
+        const dIds = wIds[wSlot] ? await extractChildTableLinks(wIds[wSlot], token) : [];
+        targetId = dIds[dSlot] || null;
+      }
+
+      if (targetId) {
+        return res.status(200).json({ id: targetId, url: `https://www.notion.so/${targetId}` });
+      }
+      return res.status(404).json({ error: "Not found" });
+    } catch (err) {
+      return res.status(500).json({ error: err.message || "Resolve failed" });
+    }
+  }
+
+  // Handle GET /api/telemetry?links=1 (ultra-fast ~300ms fetch for L 1..5 only)
   if (req.query && req.query.links === "1") {
     res.setHeader("Cache-Control", "public, s-maxage=86400, stale-while-revalidate=604800");
     try {
       const L = {};
-      const P = {};
-      const M = {};
-      const W = {};
-
       const lvlIds = await extractChildTableLinks(ROOT_PAGE_ID, token);
       lvlIds.slice(0, 5).forEach((id, i) => { L[i + 1] = id; });
-
-      const phaseArrays = await Promise.all(
-        [1, 2, 3, 4, 5].map((lvl) => (L[lvl] ? extractChildTableLinks(L[lvl], token) : Promise.resolve([])))
-      );
-      phaseArrays.forEach((arr, lvlIdx) => {
-        arr.slice(0, 5).forEach((id, pIdx) => {
-          P[lvlIdx * 5 + pIdx + 1] = id;
-        });
-      });
-
-      const monthArrays = await Promise.all(
-        Array.from({ length: 25 }, (_, i) => i + 1).map((phs) =>
-          P[phs] ? extractChildTableLinks(P[phs], token) : Promise.resolve([])
-        )
-      );
-      monthArrays.forEach((arr, phsIdx) => {
-        arr.slice(0, 6).forEach((id, mIdx) => {
-          M[phsIdx * 6 + mIdx + 1] = id;
-        });
-      });
-
-      for (let start = 1; start <= 150; start += 25) {
-        const batch = Array.from({ length: 25 }, (_, i) => start + i).filter((m) => m <= 150);
-        const weekArrays = await Promise.all(
-          batch.map((mon) => (M[mon] ? extractChildTableLinks(M[mon], token) : Promise.resolve([])))
-        );
-        weekArrays.forEach((arr, idx) => {
-          const monNum = batch[idx];
-          arr.slice(0, 4).forEach((id, wIdx) => {
-            W[(monNum - 1) * 4 + wIdx + 1] = id;
-          });
-        });
-      }
-
-      return res.status(200).json({
-        L,
-        P,
-        M,
-        W,
-        D: {},
-        PILLAR: {},
-        _counts: {
-          L: Object.keys(L).length,
-          P: Object.keys(P).length,
-          M: Object.keys(M).length,
-          W: Object.keys(W).length
-        }
-      });
+      return res.status(200).json({ L, P: {}, M: {}, W: {}, D: {}, PILLAR: {} });
     } catch (err) {
       return res.status(500).json({ error: err.message || "Failed to build links map" });
     }
