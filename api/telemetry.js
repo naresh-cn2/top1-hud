@@ -297,7 +297,7 @@ async function extractMentionLinksFromPage(pageId, token) {
 }
 
 function findExactByNumber(links, prefix, targetNum) {
-  const re = new RegExp(`^${prefix}\\s*0*(\\d+)\\b`, "i");
+  const re = new RegExp(`\\b${prefix}\\s*0*(\\d+)\\b`, "i");
   return links.find((l) => {
     const m = String(l.title || "").trim().match(re);
     return m && parseInt(m[1], 10) === Number(targetNum);
