@@ -276,6 +276,16 @@ async function extractMentionLinksFromPage(pageId, token) {
     if (b.type === "link_to_page" && b.link_to_page && b.link_to_page.page_id) {
       const pid = b.link_to_page.page_id;
       links.push({ id: pid, title: "", url: `https://www.notion.so/${pid.replace(/-/g, "")}` });
+    } else if (b.type === "child_page" && b.child_page) {
+      links.push({ id: b.id, title: b.child_page.title || "", url: `https://www.notion.so/${b.id.replace(/-/g, "")}` });
+    } else if (b.type === "child_database") {
+      const dbRes = await notionFetchWithRetry(`/databases/${b.id}/query`, token, {
+        method: "POST",
+        body: { page_size: 100 }
+      }).catch(() => ({ results: [] }));
+      for (const row of dbRes.results || []) {
+        links.push({ id: row.id, title: extractTitle(row), url: `https://www.notion.so/${row.id.replace(/-/g, "")}` });
+      }
     } else if (b.type === "table") {
       const tRes = await notionFetchWithRetry(`/blocks/${b.id}/children?page_size=100`, token).catch(() => ({ results: [] }));
       for (const row of tRes.results || []) {
@@ -288,6 +298,13 @@ async function extractMentionLinksFromPage(pageId, token) {
               }
             }
           }
+        }
+      }
+    } else if (b[b.type] && Array.isArray(b[b.type].rich_text)) {
+      for (const rt of b[b.type].rich_text) {
+        if (rt.type === "mention" && rt.mention && rt.mention.type === "page" && rt.mention.page && rt.mention.page.id) {
+          const pid = rt.mention.page.id;
+          links.push({ id: pid, title: rt.plain_text || "", url: `https://www.notion.so/${pid.replace(/-/g, "")}` });
         }
       }
     }
