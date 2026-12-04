@@ -471,19 +471,31 @@ module.exports = async function handler(req, res) {
         }
       }
 
+      if (targetDbs.length === 0) {
+        const dbSearch = await notionFetchWithRetry("/search", token, {
+          method: "POST",
+          body: { filter: { property: "object", value: "database" }, page_size: 100 }
+        }).catch(() => ({ results: [] }));
+        for (const db of dbSearch.results || []) {
+          const t = (db.title || []).map((x) => x.plain_text).join("");
+          if (/daily|pillar/i.test(t)) targetDbs.push({ id: db.id, title: t });
+        }
+      }
+
       const dayPadded = String(dayNum).padStart(3, "0");
       const dayRegex = new RegExp(`\\bDay\\s*0*${dayNum}\\b`, "i");
 
       const results = await Promise.all(
         targetDbs.map(async (db) => {
           const dbMeta = await notionFetchWithRetry(`/databases/${db.id}`, token).catch(() => null);
-          const titleProp = getTitlePropertyName(dbMeta) || "Name";
+          const titleProp = getTitlePropertyName(dbMeta);
+          const body = { page_size: 10 };
+          if (titleProp) {
+            body.filter = { property: titleProp, title: { contains: dayPadded } };
+          }
           const qRes = await notionFetchWithRetry(`/databases/${db.id}/query`, token, {
             method: "POST",
-            body: {
-              page_size: 10,
-              filter: { property: titleProp, title: { contains: dayPadded } }
-            }
+            body
           }).catch(() => ({ results: [] }));
           return { dbTitle: db.title, rows: qRes.results || [] };
         })
@@ -509,7 +521,12 @@ module.exports = async function handler(req, res) {
         if (!pillars["3"]) pillars["3"] = dayId;
       }
 
-      return res.status(200).json({ dayNum, dayId, pillars });
+      return res.status(200).json({
+        dayNum,
+        dayId,
+        pillars,
+        _debug: { databasesMatched: targetDbs.length }
+      });
     } catch (err) {
       return res.status(500).json({ error: err.message || "Failed to load day links" });
     }
@@ -520,7 +537,7 @@ module.exports = async function handler(req, res) {
     res.setHeader("Cache-Control", "public, s-maxage=3600, stale-while-revalidate=86400");
     try {
       const trackerChildren = await notionFetchWithRetry(`/blocks/${TRACKER_DATABASES_ID}/children?page_size=100`, token).catch(() => ({ results: [] }));
-      const compactDbIds = (trackerChildren.results || [])
+      let compactDbIds = (trackerChildren.results || [])
         .filter((b) => b.type === "child_database")
         .filter((b) => {
           const t = (b.child_database && b.child_database.title) || "";
@@ -528,7 +545,28 @@ module.exports = async function handler(req, res) {
         })
         .map((b) => b.id);
 
-      const links = { L: {}, P: {}, M: {}, W: {}, D: {}, PILLAR: {} };
+      if (compactDbIds.length === 0) {
+        const dbSearch = await notionFetchWithRetry("/search", token, {
+          method: "POST",
+          body: { filter: { property: "object", value: "database" }, page_size: 100 }
+        }).catch(() => ({ results: [] }));
+        compactDbIds = (dbSearch.results || [])
+          .filter((db) => {
+            const t = (db.title || []).map((x) => x.plain_text).join("");
+            return !/daily|pillar/i.test(t);
+          })
+          .map((db) => db.id);
+      }
+
+      const links = {
+        L: {},
+        P: {},
+        M: {},
+        W: {},
+        D: {},
+        PILLAR: {},
+        _debug: { databasesMatched: compactDbIds.length }
+      };
 
       await Promise.all(
         compactDbIds.map(async (dbId) => {

@@ -870,7 +870,9 @@
       let lastActiveKey = "";
 
       function openNotionPage(url) {
-        if (!url) return;
+        if (!url || !url.startsWith("https://www.notion.so/") || url.includes("429ac4d241848177a234ef8cf061ff3f")) {
+          return;
+        }
         const win = window.open(url, "_blank", "noopener");
         if (!win) {
           const a = document.createElement("a");
