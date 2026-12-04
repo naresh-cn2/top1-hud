@@ -818,6 +818,30 @@
         } catch (e) {}
       }
 
+      const dayLinksInFlight = new Map();
+      function fetchDayLinks(dayNum) {
+        if (!dayNum || (staticLinks.D && staticLinks.D[dayNum] && staticLinks.PILLAR && staticLinks.PILLAR[dayNum])) {
+          return Promise.resolve();
+        }
+        if (dayLinksInFlight.has(dayNum)) return dayLinksInFlight.get(dayNum);
+        const p = fetch(`/api/telemetry?dayLinks=${encodeURIComponent(dayNum)}`)
+          .then((r) => (r.ok ? r.json() : null))
+          .then((d) => {
+            if (d && d.dayId) {
+              if (!staticLinks.D) staticLinks.D = {};
+              if (!staticLinks.PILLAR) staticLinks.PILLAR = {};
+              staticLinks.D[dayNum] = d.dayId;
+              if (d.pillars) staticLinks.PILLAR[dayNum] = d.pillars;
+              try { localStorage.setItem(LS_LINKS, JSON.stringify(staticLinks)); } catch (e) {}
+              renderNavigator();
+            }
+          })
+          .catch(() => {})
+          .finally(() => dayLinksInFlight.delete(dayNum));
+        dayLinksInFlight.set(dayNum, p);
+        return p;
+      }
+
       fetch("/notion-links.json")
         .then((r) => (r.ok ? r.json() : null))
         .then((d) => {
@@ -982,6 +1006,7 @@
             followLive = false;
             saveNavState();
             renderNavigator();
+            fetchDayLinks(selDay);
           });
 
           btn.addEventListener("dblclick", async (e) => {
