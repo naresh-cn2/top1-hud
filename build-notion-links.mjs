@@ -30,8 +30,8 @@ loadEnv();
 
 const token = process.env.NOTION_TOKEN;
 if (!token) {
-  console.error("ERROR: NOTION_TOKEN is not set in environment or .env");
-  process.exit(1);
+  console.log("NOTION_TOKEN not set; skipping notion-links.json build.");
+  process.exit(0);
 }
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
