@@ -820,7 +820,9 @@
       }
 
       async function resolvePillUrl(prefix, idx, pillarNum) {
-        const qs = `/api/telemetry?openTier=${encodeURIComponent(prefix)}&index=${encodeURIComponent(idx)}&pillar=${encodeURIComponent(pillarNum || 0)}&format=json`;
+        const qs = prefix === "PILLAR"
+          ? `/api/telemetry?openTier=PILLAR&index=${encodeURIComponent(pillarNum || 1)}&day=${encodeURIComponent(idx)}&pillar=${encodeURIComponent(pillarNum || 1)}&format=json`
+          : `/api/telemetry?openTier=${encodeURIComponent(prefix)}&index=${encodeURIComponent(idx)}&format=json`;
         try {
           const r = await fetch(qs);
           const d = await r.json();
@@ -907,47 +909,37 @@
           </div>
         `;
 
-        let clickTimer = null;
-
         navRowsEl.querySelectorAll(".nav-pill[data-prefix]").forEach((btn) => {
           btn.addEventListener("click", (e) => {
             e.preventDefault();
-            if (clickTimer) clearTimeout(clickTimer);
             const idx = parseInt(btn.getAttribute("data-idx"), 10);
             const prefix = btn.getAttribute("data-prefix");
-            clickTimer = setTimeout(() => {
-              clickTimer = null;
-              if (prefix === "L") {
-                selLevel = idx;
-                selPhase = (selLevel - 1) * 5 + 1;
-                selMonth = (selPhase - 1) * 6 + 1;
-                selWeek = (selMonth - 1) * 4 + 1;
-                selDay = (selWeek - 1) * 7 + 1;
-              } else if (prefix === "P") {
-                selPhase = idx;
-                selMonth = (selPhase - 1) * 6 + 1;
-                selWeek = (selMonth - 1) * 4 + 1;
-                selDay = (selWeek - 1) * 7 + 1;
-              } else if (prefix === "M") {
-                selMonth = idx;
-                selWeek = (selMonth - 1) * 4 + 1;
-                selDay = (selWeek - 1) * 7 + 1;
-              } else if (prefix === "W") {
-                selWeek = idx;
-                selDay = (selWeek - 1) * 7 + 1;
-              } else if (prefix === "D") {
-                selDay = idx;
-              }
-              renderNavigator();
-            }, 220);
+            if (prefix === "L") {
+              selLevel = idx;
+              selPhase = (selLevel - 1) * 5 + 1;
+              selMonth = (selPhase - 1) * 6 + 1;
+              selWeek = (selMonth - 1) * 4 + 1;
+              selDay = (selWeek - 1) * 7 + 1;
+            } else if (prefix === "P") {
+              selPhase = idx;
+              selMonth = (selPhase - 1) * 6 + 1;
+              selWeek = (selMonth - 1) * 4 + 1;
+              selDay = (selWeek - 1) * 7 + 1;
+            } else if (prefix === "M") {
+              selMonth = idx;
+              selWeek = (selMonth - 1) * 4 + 1;
+              selDay = (selWeek - 1) * 7 + 1;
+            } else if (prefix === "W") {
+              selWeek = idx;
+              selDay = (selWeek - 1) * 7 + 1;
+            } else if (prefix === "D") {
+              selDay = idx;
+            }
+            renderNavigator();
           });
 
           btn.addEventListener("dblclick", async (e) => {
             e.preventDefault();
-            if (clickTimer) {
-              clearTimeout(clickTimer);
-              clickTimer = null;
-            }
             let targetUrl = btn.getAttribute("href");
             if (!targetUrl || !targetUrl.startsWith("https://www.notion.so/")) {
               const idx = parseInt(btn.getAttribute("data-idx"), 10);

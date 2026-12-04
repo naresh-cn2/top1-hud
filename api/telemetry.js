@@ -321,7 +321,12 @@ function findExactByNumber(links, prefix, targetNum) {
   }) || null;
 }
 
+const resolvedNodeCache = new Map();
+
 async function resolveByTableChain(openTier, idx, pillarNum, token) {
+  const cacheKey = openTier === "PILLAR" ? `PILLAR:${idx}:${pillarNum}` : `${openTier}:${idx}`;
+  if (resolvedNodeCache.has(cacheKey)) return resolvedNodeCache.get(cacheKey);
+
   const rootLinks = await extractMentionLinksFromPage(ROOT_PAGE_ID, token);
   const lvlNum =
     openTier === "L" ? idx :
@@ -366,7 +371,9 @@ async function resolveByTableChain(openTier, idx, pillarNum, token) {
   if (openTier === "PILLAR") {
     const dayChildren = await extractMentionLinksFromPage(dayLink.id, token);
     const pillarLink = findExactByNumber(dayChildren, "Pillar", pillarNum);
-    return pillarLink || dayLink;
+    const result = pillarLink || dayLink;
+    if (result) resolvedNodeCache.set(cacheKey, result);
+    return result;
   }
   return null;
 }
@@ -449,8 +456,8 @@ module.exports = async function handler(req, res) {
     const sendTarget = (url) => (isJson ? res.status(200).json({ url }) : res.redirect(302, url));
     const fallbackRootUrl = `https://www.notion.so/${ROOT_PAGE_ID.replace(/-/g, "")}`;
     try {
-      const idx = parseInt(req.query.index || "1", 10);
-      const pillarNum = parseInt(req.query.pillar || "0", 10);
+      const idx = parseInt((req.query && (req.query.day || req.query.index)) || "1", 10);
+      const pillarNum = parseInt((req.query && (req.query.pillar || req.query.index)) || "0", 10);
 
       // 1. Check in-memory cached navigator first
       const nav = cachedPayload && cachedPayload.navigator;
@@ -482,6 +489,7 @@ module.exports = async function handler(req, res) {
       // 2. Walk native Notion table hierarchy links
       const chainMatch = await resolveByTableChain(openTier, idx, pillarNum, token);
       if (chainMatch && chainMatch.url) {
+        resolvedNodeCache.set(openTier === "PILLAR" ? `PILLAR:${idx}:${pillarNum}` : `${openTier}:${idx}`, chainMatch);
         return sendTarget(chainMatch.url);
       }
 
