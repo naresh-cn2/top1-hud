@@ -517,13 +517,18 @@ function getNumberProp(row, nameRegex) {
         }
       }
 
+      const levelIdx = Math.ceil(dayNum / 840);
+      const localDay = ((dayNum - 1) % 840) + 1;
       const dayVariants = Array.from(new Set([
         `Day ${dayNum}`,
         `Day ${String(dayNum).padStart(2, "0")}`,
         `Day ${String(dayNum).padStart(3, "0")}`,
-        `Day ${String(dayNum).padStart(4, "0")}`
+        `Day ${String(dayNum).padStart(4, "0")}`,
+        `Day ${localDay}`,
+        `Day ${String(localDay).padStart(2, "0")}`,
+        `Day ${String(localDay).padStart(3, "0")}`
       ]));
-      const dayRegex = new RegExp(`\\bDay\\s*0*${dayNum}\\b`, "i");
+      const dayRegex = new RegExp(`\\bDay\\s*0*(?:${dayNum}|${localDay})\\b`, "i");
 
       const results = await Promise.all(
         targetDbs.map(async (db) => {
@@ -536,7 +541,12 @@ function getNumberProp(row, nameRegex) {
 
           const body = { page_size: 25 };
           if (/daily/i.test(db.title) && hasDayNumberProp) {
-            body.filter = { property: hasDayNumberProp, number: { equals: dayNum } };
+            body.filter = {
+              or: [
+                { property: hasDayNumberProp, number: { equals: dayNum } },
+                { property: hasDayNumberProp, number: { equals: localDay } }
+              ]
+            };
           } else if (titleProp) {
             body.filter = {
               or: dayVariants.map((v) => ({ property: titleProp, title: { contains: v } }))
@@ -555,10 +565,17 @@ function getNumberProp(row, nameRegex) {
       if (dailyResult) {
         const candidates = dailyResult.rows.filter((row) => {
           const t = extractTitle(row);
-          return !/archived\s*control/i.test(t) && (getNumberProp(row, /^day\s*number$/i) === dayNum || dayRegex.test(t));
+          const nProp = getNumberProp(row, /^day\s*number$/i);
+          return !/archived\s*control/i.test(t) && (nProp === dayNum || nProp === localDay || dayRegex.test(t));
         });
         if (candidates.length > 0) {
-          candidates.sort((a, b) => scoreRow(b, null) - scoreRow(a, null));
+          candidates.sort((a, b) => {
+            const aExact = getNumberProp(a, /^day\s*number$/i) === dayNum || new RegExp(`\\bDay\\s*0*${dayNum}\\b`, "i").test(extractTitle(a)) ? 1000 : 0;
+            const bExact = getNumberProp(b, /^day\s*number$/i) === dayNum || new RegExp(`\\bDay\\s*0*${dayNum}\\b`, "i").test(extractTitle(b)) ? 1000 : 0;
+            const aLvl = new RegExp(`\\b(?:L|Level)\\s*0*${levelIdx}\\b`, "i").test(extractTitle(a)) ? 500 : 0;
+            const bLvl = new RegExp(`\\b(?:L|Level)\\s*0*${levelIdx}\\b`, "i").test(extractTitle(b)) ? 500 : 0;
+            return (bExact + bLvl + scoreRow(b, null)) - (aExact + aLvl + scoreRow(a, null));
+          });
           dayId = candidates[0].id.replace(/-/g, "");
         }
       }
@@ -676,10 +693,14 @@ function getNumberProp(row, nameRegex) {
               }
 
               const rowScore = scoreRow(row, null);
-              const wk = getNumberProp(row, /^week\s*number$/i) ?? extractNum(title, /\bWeek\s*0*(\d+)\b/i);
-              const mon = getNumberProp(row, /^month\s*number$/i) ?? extractNum(title, /\bMonth\s*0*(\d+)\b/i);
-              const phs = getNumberProp(row, /^phase\s*number$/i) ?? extractNum(title, /\bPhase\s*0*(\d+)\b/i);
-              const lvl = getNumberProp(row, /^level\s*number$/i) ?? extractNum(title, /\bLevel\s*0*(\d+)\b/i);
+              const wkRaw = getNumberProp(row, /^week\s*number$/i) ?? extractNum(title, /\bWeek\s*0*(\d+)\b/i);
+              const monRaw = getNumberProp(row, /^month\s*number$/i) ?? extractNum(title, /\bMonth\s*0*(\d+)\b/i);
+              const phsRaw = getNumberProp(row, /^phase\s*number$/i) ?? extractNum(title, /\bPhase\s*0*(\d+)\b/i);
+              const lvl = getNumberProp(row, /^level\s*number$/i) ?? extractNum(title, /\b(?:L|Level)\s*0*([1-5])\b/i);
+
+              const wk = wkRaw && lvl && wkRaw <= 120 ? (lvl - 1) * 120 + wkRaw : wkRaw;
+              const mon = monRaw && lvl && monRaw <= 30 ? (lvl - 1) * 30 + monRaw : monRaw;
+              const phs = phsRaw && lvl && phsRaw <= 5 ? (lvl - 1) * 5 + phsRaw : phsRaw;
 
               if (wk && (bestScores.W[wk] === undefined || rowScore > bestScores.W[wk])) {
                 bestScores.W[wk] = rowScore;
