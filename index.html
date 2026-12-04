@@ -754,7 +754,7 @@
 
     <!-- HIERARCHY NAVIGATOR -->
     <section class="card" aria-label="Hierarchy Navigator">
-      <div class="section-head" style="display:flex;justify-content:space-between;align-items:center;">
+      <div id="navHeader" class="section-head" style="display:flex;justify-content:space-between;align-items:center;cursor:pointer;" title="Double-click to snap to live active">
         <span>HIERARCHY NAVIGATOR</span>
         <span style="font-weight:500;letter-spacing:0.02em;text-transform:none;font-size:0.68rem;">Tap to filter • Double-tap to open Notion page</span>
       </div>
@@ -1152,18 +1152,6 @@
           const parsedLinks = JSON.parse(cachedLinksRaw);
           if (parsedLinks && parsedLinks.L) staticLinks = parsedLinks;
         }
-        const cachedNavRaw = localStorage.getItem(LS_NAV);
-        if (cachedNavRaw) {
-          const navState = JSON.parse(cachedNavRaw);
-          if (navState && navState.L) {
-            selLevel = navState.L;
-            selPhase = navState.P || 1;
-            selMonth = navState.M || 1;
-            selWeek = navState.W || 1;
-            selDay = navState.D || 1;
-            followLive = navState.followLive !== false;
-          }
-        }
         const cachedTelRaw = localStorage.getItem(LS_TELEMETRY);
         if (cachedTelRaw) {
           lastTelemetryJson = cachedTelRaw;
@@ -1172,6 +1160,17 @@
           document.getElementById("statusText").textContent = "CACHED • SYNCING...";
         }
       } catch (e) {}
+
+      const navHeaderEl = document.getElementById("navHeader");
+      if (navHeaderEl) {
+        navHeaderEl.addEventListener("dblclick", () => {
+          followLive = true;
+          lastActiveKey = "";
+          if (lastTelemetryJson) {
+            try { renderTelemetry(JSON.parse(lastTelemetryJson)); } catch (e) {}
+          }
+        });
+      }
 
       async function fetchTelemetry() {
         try {
