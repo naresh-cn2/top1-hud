@@ -797,7 +797,17 @@
         return "pill-locked";
       }
 
-      let latestNav = { levels: {}, phases: {}, months: {}, weeks: {}, days: {}, pillars: [] };
+      let latestNav = { levels: {}, phases: {}, months: {}, weeks: {}, days: {}, pillars: [], dayPillars: {} };
+      let staticLinks = { L: {}, P: {}, M: {}, W: {}, D: {}, PILLAR: {} };
+      fetch("/notion-links.json")
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (d && d.L) {
+            staticLinks = d;
+            renderNavigator();
+          }
+        })
+        .catch(() => {});
       let selLevel = 1;
       let selPhase = 1;
       let selMonth = 1;
@@ -858,8 +868,9 @@
             const idx = startIdx + i;
             if (idx > maxIdx) break;
             const isSel = idx === selectedIdx;
+            const staticId = staticLinks[prefix] && staticLinks[prefix][idx];
             const entry = mapObj && mapObj[idx];
-            const href = (entry && entry.url) || "#";
+            const href = (staticId ? `https://www.notion.so/${staticId}` : null) || (entry && entry.url) || "#";
             arr.push(
               `<a href="${href}" target="_blank" rel="noopener" class="nav-pill ${isSel ? "selected" : ""}" data-idx="${idx}" data-prefix="${prefix}">${prefix} ${idx}</a>`
             );
@@ -867,12 +878,15 @@
           return arr.join("");
         };
 
+        const staticDayPillars = (staticLinks.PILLAR && staticLinks.PILLAR[selDay]) || {};
+        const staticDayId = staticLinks.D && staticLinks.D[selDay];
         const dayPillarMap = (latestNav.dayPillars && latestNav.dayPillars[selDay]) || {};
         const fallbackPillars = latestNav.pillars || [];
         const pillars = [1, 2, 3].map((pNum) => {
+          const sPillarId = staticDayPillars[pNum] || staticDayId;
           const dp = dayPillarMap[pNum];
           const fp = fallbackPillars[pNum - 1];
-          const url = (dp && dp.url) || (fp && fp.url) || "#";
+          const url = (sPillarId ? `https://www.notion.so/${sPillarId}` : null) || (dp && dp.url) || (fp && fp.url) || "#";
           const title = (dp && dp.title) || (fp && fp.title) || `Pillar ${pNum}`;
           return { index: pNum, title, url };
         });
