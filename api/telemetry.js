@@ -836,10 +836,14 @@ async function extractChildTableLinks(pageId, token) {
     for (const item of allPagesAndRows) {
       const title = extractTitle(item);
       const props = item.properties || {};
-      const weekNum = extractNum(title, /week\s*0*(\d+)/i);
-      const monthNum = extractNum(title, /month\s*0*(\d+)/i);
-      const phaseNum = extractNum(title, /phase\s*0*(\d+)/i);
-      const levelNum = extractNum(title, /level\s*0*(\d+)/i);
+      const levelNum = getNumberProp(item, /^level\s*number$/i) ?? extractNum(title, /\b(?:L|Level)\s*0*([1-5])\b/i);
+      const weekRaw = getNumberProp(item, /^week\s*number$/i) ?? extractNum(title, /\bWeek\s*0*(\d+)\b/i);
+      const monthRaw = getNumberProp(item, /^month\s*number$/i) ?? extractNum(title, /\bMonth\s*0*(\d+)\b/i);
+      const phaseRaw = getNumberProp(item, /^phase\s*number$/i) ?? extractNum(title, /\bPhase\s*0*(\d+)\b/i);
+
+      const weekNum = weekRaw && levelNum && weekRaw <= 120 ? (levelNum - 1) * 120 + weekRaw : weekRaw;
+      const monthNum = monthRaw && levelNum && monthRaw <= 30 ? (levelNum - 1) * 30 + monthRaw : monthRaw;
+      const phaseNum = phaseRaw && levelNum && phaseRaw <= 5 ? (levelNum - 1) * 5 + phaseRaw : phaseRaw;
       const dayNum = extractNum(title, /^day\s*0*(\d+)/i);
       const itemUrl = item.id ? `https://www.notion.so/${item.id.replace(/-/g, "")}` : item.url;
 
