@@ -773,10 +773,14 @@ async function extractChildTableLinks(pageId, token) {
     }
   }
 
-  res.setHeader("Cache-Control", "public, s-maxage=30, stale-while-revalidate=300");
+  const isFresh = req.query && req.query.fresh === "1";
+  res.setHeader(
+    "Cache-Control",
+    isFresh ? "no-store" : "public, s-maxage=30, stale-while-revalidate=300"
+  );
 
   const now = Date.now();
-  if (cachedPayload && now - cachedAt < CACHE_TTL_MS) {
+  if (!isFresh && cachedPayload && now - cachedAt < CACHE_TTL_MS) {
     return res.status(200).json(cachedPayload);
   }
 

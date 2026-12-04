@@ -665,12 +665,13 @@
 <body>
   <main class="hud">
     <!-- LIVE CONNECTION BANNER -->
-    <section class="card status-banner" aria-label="Notion Connection Status">
+    <section class="card status-banner" aria-label="Notion Connection Status" style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
       <div class="status-left">
         <span id="statusDot" class="status-dot"></span>
         <span id="statusText">CONNECTING TO NOTION...</span>
         <span id="statusReason" class="status-reason"></span>
       </div>
+      <button id="refreshBtn" type="button" title="Force fresh sync from Notion" style="background:rgba(59,130,246,0.16);border:1px solid rgba(59,130,246,0.45);color:#93c5fd;padding:5px 11px;border-radius:6px;font-size:11px;font-weight:600;letter-spacing:0.06em;cursor:pointer;display:inline-flex;align-items:center;gap:5px;">↻ REFRESH</button>
     </section>
 
     <!-- TOP TELEMETRY HEADER -->
@@ -1172,9 +1173,15 @@
         });
       }
 
-      async function fetchTelemetry() {
+      async function fetchTelemetry(forceFresh = false) {
+        const refreshBtn = document.getElementById("refreshBtn");
+        if (forceFresh && refreshBtn) {
+          refreshBtn.disabled = true;
+          refreshBtn.textContent = "↻ SYNCING...";
+        }
         try {
-          const res = await fetch("/api/telemetry", { cache: "no-store" });
+          const url = forceFresh ? `/api/telemetry?fresh=1&_t=${Date.now()}` : "/api/telemetry";
+          const res = await fetch(url, { cache: "no-store" });
           const data = await res.json();
           const jsonStr = JSON.stringify(data);
           if (jsonStr !== lastTelemetryJson) {
@@ -1189,7 +1196,17 @@
           if (!lastTelemetryJson) {
             document.getElementById("statusText").textContent = "SYNC ERROR";
           }
+        } finally {
+          if (forceFresh && refreshBtn) {
+            refreshBtn.disabled = false;
+            refreshBtn.textContent = "↻ REFRESH";
+          }
         }
+      }
+
+      const refreshBtnEl = document.getElementById("refreshBtn");
+      if (refreshBtnEl) {
+        refreshBtnEl.addEventListener("click", () => fetchTelemetry(true));
       }
 
       fetchTelemetry();
