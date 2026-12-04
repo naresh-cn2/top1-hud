@@ -821,9 +821,18 @@
       fetch("/notion-links.json")
         .then((r) => (r.ok ? r.json() : null))
         .then((d) => {
-          if (d && d.L) {
+          if (d && d.L && Object.keys(d.L).length > 0) {
             staticLinks = d;
             try { localStorage.setItem(LS_LINKS, JSON.stringify(d)); } catch (e) {}
+            renderNavigator();
+            return null;
+          }
+          return fetch("/api/telemetry?links=1").then((r2) => (r2.ok ? r2.json() : null));
+        })
+        .then((d2) => {
+          if (d2 && d2.L && Object.keys(d2.L).length > 0) {
+            staticLinks = d2;
+            try { localStorage.setItem(LS_LINKS, JSON.stringify(d2)); } catch (e) {}
             renderNavigator();
           }
         })
