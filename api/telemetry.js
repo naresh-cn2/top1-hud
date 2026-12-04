@@ -454,6 +454,41 @@ module.exports = async function handler(req, res) {
     }
   }
 
+function scoreRow(row, preferredRelatedId) {
+  let score = 0;
+  const props = row.properties || {};
+  const title = extractTitle(row);
+  if (title.length > 10) score += Math.min(30, title.length - 10);
+
+  for (const key of Object.keys(props)) {
+    const p = props[key];
+    if (!p) continue;
+    if ((p.type === "status" && p.status && !/locked/i.test(p.status.name)) ||
+        (p.type === "select" && p.select && !/locked/i.test(p.select.name))) {
+      score += 100;
+    } else if (p.type === "relation" && Array.isArray(p.relation) && p.relation.length > 0) {
+      score += 50;
+      if (preferredRelatedId && p.relation.some((r) => r.id.replace(/-/g, "") === preferredRelatedId)) {
+        score += 200;
+      }
+    } else if (p.type === "checkbox" && p.checkbox === true) {
+      score += 20;
+    }
+  }
+  return score;
+}
+
+function getNumberProp(row, nameRegex) {
+  const props = row.properties || {};
+  for (const key of Object.keys(props)) {
+    const p = props[key];
+    if (p && p.type === "number" && typeof p.number === "number" && nameRegex.test(key)) {
+      return p.number;
+    }
+  }
+  return null;
+}
+
   // Handle GET /api/telemetry?dayLinks=<dayNum> (fast ~300ms lookup for 1 Day + its 3 Pillars)
   const dayLinksParam = (req.query && req.query.dayLinks) || null;
   if (dayLinksParam) {
@@ -493,9 +528,16 @@ module.exports = async function handler(req, res) {
       const results = await Promise.all(
         targetDbs.map(async (db) => {
           const dbMeta = await notionFetchWithRetry(`/databases/${db.id}`, token).catch(() => null);
+          const props = (dbMeta && dbMeta.properties) || {};
           const titleProp = getTitlePropertyName(dbMeta);
+          const hasDayNumberProp = Object.keys(props).find(
+            (k) => props[k] && props[k].type === "number" && /^day\s*number$/i.test(k.trim())
+          );
+
           const body = { page_size: 25 };
-          if (titleProp) {
+          if (/daily/i.test(db.title) && hasDayNumberProp) {
+            body.filter = { property: hasDayNumberProp, number: { equals: dayNum } };
+          } else if (titleProp) {
             body.filter = {
               or: dayVariants.map((v) => ({ property: titleProp, title: { contains: v } }))
             };
@@ -509,19 +551,29 @@ module.exports = async function handler(req, res) {
       );
 
       let dayId = null;
+      const dailyResult = results.find((r) => /daily/i.test(r.dbTitle));
+      if (dailyResult) {
+        const candidates = dailyResult.rows.filter((row) => {
+          const t = extractTitle(row);
+          return !/archived\s*control/i.test(t) && (getNumberProp(row, /^day\s*number$/i) === dayNum || dayRegex.test(t));
+        });
+        if (candidates.length > 0) {
+          candidates.sort((a, b) => scoreRow(b, null) - scoreRow(a, null));
+          dayId = candidates[0].id.replace(/-/g, "");
+        }
+      }
+
       const pillars = {};
       for (const r of results) {
-        const match = r.rows.find((row) => {
+        const pilMatch = r.dbTitle.match(/pillar\s*([1-3])/i);
+        if (!pilMatch) continue;
+        const candidates = r.rows.filter((row) => {
           const t = extractTitle(row);
           return !/archived\s*control/i.test(t) && dayRegex.test(t);
         });
-        if (!match) continue;
-        const cleanId = match.id.replace(/-/g, "");
-        const pilMatch = r.dbTitle.match(/pillar\s*([1-3])/i);
-        if (pilMatch) {
-          pillars[pilMatch[1]] = cleanId;
-        } else if (/daily/i.test(r.dbTitle)) {
-          dayId = cleanId;
+        if (candidates.length > 0) {
+          candidates.sort((a, b) => scoreRow(b, dayId) - scoreRow(a, dayId));
+          pillars[pilMatch[1]] = candidates[0].id.replace(/-/g, "");
         }
       }
 
@@ -561,6 +613,7 @@ module.exports = async function handler(req, res) {
         .filter((b) => b.type === "child_database")
         .filter((b) => {
           const t = (b.child_database && b.child_database.title) || "";
+          if (/level\s*progress\s*control/i.test(t)) return true;
           return !/daily|pillar|progress\s*control/i.test(t);
         })
         .map((b) => b.id);
@@ -573,6 +626,7 @@ module.exports = async function handler(req, res) {
         compactDbIds = (dbSearch.results || [])
           .filter((db) => {
             const t = (db.title || []).map((x) => x.plain_text).join("");
+            if (/level\s*progress\s*control/i.test(t)) return true;
             return !/daily|pillar|progress\s*control/i.test(t);
           })
           .map((db) => db.id);
@@ -587,13 +641,15 @@ module.exports = async function handler(req, res) {
         PILLAR: {},
         _debug: { databasesMatched: compactDbIds.length }
       };
+      const bestScores = { L: {}, P: {}, M: {}, W: {} };
 
       // Extract L 1..5 directly from root page links/tables
       const rootLinks = await extractMentionLinksFromPage(ROOT_PAGE_ID, token).catch(() => []);
       for (const rl of rootLinks) {
         const lvl = extractNum(rl.title, /\bLevel\s*0*(\d+)\b/i);
-        if (lvl && !/archived\s*control/i.test(rl.title) && !links.L[lvl]) {
+        if (lvl && !/archived\s*control/i.test(rl.title)) {
           links.L[lvl] = rl.id.replace(/-/g, "");
+          bestScores.L[lvl] = 999;
         }
       }
 
@@ -619,15 +675,25 @@ module.exports = async function handler(req, res) {
                 }
               }
 
-              const wk = extractNum(title, /\bWeek\s*0*(\d+)\b/i);
-              const mon = extractNum(title, /\bMonth\s*0*(\d+)\b/i);
-              const phs = extractNum(title, /\bPhase\s*0*(\d+)\b/i);
-              const lvl = extractNum(title, /\bLevel\s*0*(\d+)\b/i);
+              const rowScore = scoreRow(row, null);
+              const wk = getNumberProp(row, /^week\s*number$/i) ?? extractNum(title, /\bWeek\s*0*(\d+)\b/i);
+              const mon = getNumberProp(row, /^month\s*number$/i) ?? extractNum(title, /\bMonth\s*0*(\d+)\b/i);
+              const phs = getNumberProp(row, /^phase\s*number$/i) ?? extractNum(title, /\bPhase\s*0*(\d+)\b/i);
+              const lvl = getNumberProp(row, /^level\s*number$/i) ?? extractNum(title, /\bLevel\s*0*(\d+)\b/i);
 
-              if (wk && !links.W[wk]) links.W[wk] = cleanId;
-              else if (mon && !links.M[mon]) links.M[mon] = cleanId;
-              else if (phs && !links.P[phs]) links.P[phs] = cleanId;
-              else if (lvl && !links.L[lvl]) links.L[lvl] = cleanId;
+              if (wk && (bestScores.W[wk] === undefined || rowScore > bestScores.W[wk])) {
+                bestScores.W[wk] = rowScore;
+                links.W[wk] = cleanId;
+              } else if (mon && !wk && (bestScores.M[mon] === undefined || rowScore > bestScores.M[mon])) {
+                bestScores.M[mon] = rowScore;
+                links.M[mon] = cleanId;
+              } else if (phs && !mon && !wk && (bestScores.P[phs] === undefined || rowScore > bestScores.P[phs])) {
+                bestScores.P[phs] = rowScore;
+                links.P[phs] = cleanId;
+              } else if (lvl && !phs && !mon && !wk && (bestScores.L[lvl] === undefined || rowScore > bestScores.L[lvl])) {
+                bestScores.L[lvl] = rowScore;
+                links.L[lvl] = cleanId;
+              }
             }
             hasMore = Boolean(qRes.has_more && qRes.next_cursor);
             cursor = qRes.next_cursor;
