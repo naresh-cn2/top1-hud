@@ -489,240 +489,153 @@ function getNumberProp(row, nameRegex) {
   return null;
 }
 
-  // Handle GET /api/telemetry?dayLinks=<dayNum> (fast ~300ms lookup for 1 Day + its 3 Pillars)
+async function extractChildTableLinks(pageId, token) {
+  if (!pageId) return [];
+  const cleanId = pageId.replace(/-/g, "");
+  if (tableLinksCache.has(cleanId)) return tableLinksCache.get(cleanId);
+
+  const res = await notionFetchWithRetry(`/blocks/${pageId}/children?page_size=100`, token).catch(() => ({ results: [] }));
+  const tableBlock = (res.results || []).find((b) => b.type === "table");
+  if (!tableBlock) {
+    tableLinksCache.set(cleanId, []);
+    return [];
+  }
+
+  const tRes = await notionFetchWithRetry(`/blocks/${tableBlock.id}/children?page_size=100`, token).catch(() => ({ results: [] }));
+  const rows = tRes.results || [];
+  const hasHeader = tableBlock.table && tableBlock.table.has_column_header;
+  const dataRows = hasHeader ? rows.slice(1) : rows;
+
+  const ids = [];
+  for (const row of dataRows) {
+    if (row.type !== "table_row" || !row.table_row || !Array.isArray(row.table_row.cells)) continue;
+    let foundId = null;
+    for (const cell of row.table_row.cells) {
+      for (const rt of cell) {
+        if (rt.type === "mention" && rt.mention && rt.mention.type === "page" && rt.mention.page && rt.mention.page.id) {
+          foundId = rt.mention.page.id.replace(/-/g, "");
+          break;
+        }
+        if (rt.href) {
+          const hm = rt.href.match(/([0-9a-fA-F]{32})/);
+          if (hm) {
+            foundId = hm[1];
+            break;
+          }
+        }
+      }
+      if (foundId) break;
+    }
+    if (foundId) ids.push(foundId);
+  }
+
+  tableLinksCache.set(cleanId, ids);
+  return ids;
+}
+
+  // Handle GET /api/telemetry?dayLinks=<dayNum> (instant 2-hop lookup for 1 Day + its 3 Pillars)
   const dayLinksParam = (req.query && req.query.dayLinks) || null;
   if (dayLinksParam) {
-    res.setHeader("Cache-Control", "public, s-maxage=3600, stale-while-revalidate=86400");
+    res.setHeader("Cache-Control", "public, s-maxage=86400, stale-while-revalidate=604800");
     try {
       const dayNum = parseInt(dayLinksParam, 10);
-      const trackerChildren = await notionFetchWithRetry(`/blocks/${TRACKER_DATABASES_ID}/children?page_size=100`, token).catch(() => ({ results: [] }));
-      const childDbs = (trackerChildren.results || []).filter((b) => b.type === "child_database");
+      const weekNum = Math.ceil(dayNum / 7);
+      const daySlotInWeek = (dayNum - 1) % 7;
 
-      const targetDbs = [];
-      for (const b of childDbs) {
-        const t = (b.child_database && b.child_database.title) || "";
-        if (/daily|pillar/i.test(t)) {
-          targetDbs.push({ id: b.id, title: t });
-        }
-      }
+      const lvlNum = Math.ceil(weekNum / 120);
+      const lvlSlot = (lvlNum - 1) % 5;
+      const phsNum = Math.ceil(weekNum / 24);
+      const phsSlot = (phsNum - 1) % 5;
+      const monNum = Math.ceil(weekNum / 4);
+      const monSlot = (monNum - 1) % 6;
+      const wkSlot = (weekNum - 1) % 4;
 
-      if (targetDbs.length === 0) {
-        const dbSearch = await notionFetchWithRetry("/search", token, {
-          method: "POST",
-          body: { filter: { property: "object", value: "database" }, page_size: 100 }
-        }).catch(() => ({ results: [] }));
-        for (const db of dbSearch.results || []) {
-          const t = (db.title || []).map((x) => x.plain_text).join("");
-          if (/daily|pillar/i.test(t)) targetDbs.push({ id: db.id, title: t });
-        }
-      }
+      const lvlIds = await extractChildTableLinks(ROOT_PAGE_ID, token);
+      const lvlId = lvlIds[lvlSlot];
+      const phsIds = lvlId ? await extractChildTableLinks(lvlId, token) : [];
+      const phsId = phsIds[phsSlot];
+      const monIds = phsId ? await extractChildTableLinks(phsId, token) : [];
+      const monId = monIds[monSlot];
+      const wkIds = monId ? await extractChildTableLinks(monId, token) : [];
+      const weekPageId = wkIds[wkSlot];
 
-      const levelIdx = Math.ceil(dayNum / 840);
-      const localDay = ((dayNum - 1) % 840) + 1;
-      const dayVariants = Array.from(new Set([
-        `Day ${dayNum}`,
-        `Day ${String(dayNum).padStart(2, "0")}`,
-        `Day ${String(dayNum).padStart(3, "0")}`,
-        `Day ${String(dayNum).padStart(4, "0")}`,
-        `Day ${localDay}`,
-        `Day ${String(localDay).padStart(2, "0")}`,
-        `Day ${String(localDay).padStart(3, "0")}`
-      ]));
-      const dayRegex = new RegExp(`\\bDay\\s*0*(?:${dayNum}|${localDay})\\b`, "i");
-
-      const results = await Promise.all(
-        targetDbs.map(async (db) => {
-          const dbMeta = await notionFetchWithRetry(`/databases/${db.id}`, token).catch(() => null);
-          const props = (dbMeta && dbMeta.properties) || {};
-          const titleProp = getTitlePropertyName(dbMeta);
-          const hasDayNumberProp = Object.keys(props).find(
-            (k) => props[k] && props[k].type === "number" && /^day\s*number$/i.test(k.trim())
-          );
-
-          const body = { page_size: 25 };
-          if (/daily/i.test(db.title) && hasDayNumberProp) {
-            body.filter = {
-              or: [
-                { property: hasDayNumberProp, number: { equals: dayNum } },
-                { property: hasDayNumberProp, number: { equals: localDay } }
-              ]
-            };
-          } else if (titleProp) {
-            body.filter = {
-              or: dayVariants.map((v) => ({ property: titleProp, title: { contains: v } }))
-            };
-          }
-          const qRes = await notionFetchWithRetry(`/databases/${db.id}/query`, token, {
-            method: "POST",
-            body
-          }).catch(() => ({ results: [] }));
-          return { dbTitle: db.title, rows: qRes.results || [] };
-        })
-      );
-
-      let dayId = null;
-      const dailyResult = results.find((r) => /daily/i.test(r.dbTitle));
-      if (dailyResult) {
-        const candidates = dailyResult.rows.filter((row) => {
-          const t = extractTitle(row);
-          const nProp = getNumberProp(row, /^day\s*number$/i);
-          return !/archived\s*control/i.test(t) && (nProp === dayNum || nProp === localDay || dayRegex.test(t));
-        });
-        if (candidates.length > 0) {
-          candidates.sort((a, b) => {
-            const aExact = getNumberProp(a, /^day\s*number$/i) === dayNum || new RegExp(`\\bDay\\s*0*${dayNum}\\b`, "i").test(extractTitle(a)) ? 1000 : 0;
-            const bExact = getNumberProp(b, /^day\s*number$/i) === dayNum || new RegExp(`\\bDay\\s*0*${dayNum}\\b`, "i").test(extractTitle(b)) ? 1000 : 0;
-            const aLvl = new RegExp(`\\b(?:L|Level)\\s*0*${levelIdx}\\b`, "i").test(extractTitle(a)) ? 500 : 0;
-            const bLvl = new RegExp(`\\b(?:L|Level)\\s*0*${levelIdx}\\b`, "i").test(extractTitle(b)) ? 500 : 0;
-            return (bExact + bLvl + scoreRow(b, null)) - (aExact + aLvl + scoreRow(a, null));
-          });
-          dayId = candidates[0].id.replace(/-/g, "");
-        }
-      }
+      const dayIds = weekPageId ? await extractChildTableLinks(weekPageId, token) : [];
+      const dayId = dayIds[daySlotInWeek] || null;
+      const pillarIds = dayId ? await extractChildTableLinks(dayId, token) : [];
 
       const pillars = {};
-      for (const r of results) {
-        const pilMatch = r.dbTitle.match(/pillar\s*([1-3])/i);
-        if (!pilMatch) continue;
-        const candidates = r.rows.filter((row) => {
-          const t = extractTitle(row);
-          return !/archived\s*control/i.test(t) && dayRegex.test(t);
-        });
-        if (candidates.length > 0) {
-          candidates.sort((a, b) => scoreRow(b, dayId) - scoreRow(a, dayId));
-          pillars[pilMatch[1]] = candidates[0].id.replace(/-/g, "");
-        }
-      }
+      if (pillarIds[0]) pillars["1"] = pillarIds[0];
+      else if (dayId) pillars["1"] = dayId;
+      if (pillarIds[1]) pillars["2"] = pillarIds[1];
+      else if (dayId) pillars["2"] = dayId;
+      if (pillarIds[2]) pillars["3"] = pillarIds[2];
+      else if (dayId) pillars["3"] = dayId;
 
-      if (dayId && (!pillars["1"] || !pillars["2"] || !pillars["3"])) {
-        const dayChildLinks = await extractMentionLinksFromPage(dayId, token).catch(() => []);
-        for (const pNum of [1, 2, 3]) {
-          if (!pillars[String(pNum)]) {
-            const pMatch = findExactByNumber(dayChildLinks, "Pillar", pNum);
-            if (pMatch && pMatch.id) pillars[String(pNum)] = pMatch.id.replace(/-/g, "");
-          }
-        }
-      }
-
-      if (dayId) {
-        if (!pillars["1"]) pillars["1"] = dayId;
-        if (!pillars["2"]) pillars["2"] = dayId;
-        if (!pillars["3"]) pillars["3"] = dayId;
-      }
-
-      return res.status(200).json({
-        dayNum,
-        dayId,
-        pillars,
-        _debug: { databasesMatched: targetDbs.length }
-      });
+      return res.status(200).json({ dayNum, dayId, pillars });
     } catch (err) {
       return res.status(500).json({ error: err.message || "Failed to load day links" });
     }
   }
 
-  // Handle GET /api/telemetry?links=1 (fast ~1.5s bulk fetch for L/P/M/W only)
+  // Handle GET /api/telemetry?links=1 (deterministic tree traversal for L, P, M, W)
   if (req.query && req.query.links === "1") {
-    res.setHeader("Cache-Control", "public, s-maxage=3600, stale-while-revalidate=86400");
+    res.setHeader("Cache-Control", "public, s-maxage=86400, stale-while-revalidate=604800");
     try {
-      const trackerChildren = await notionFetchWithRetry(`/blocks/${TRACKER_DATABASES_ID}/children?page_size=100`, token).catch(() => ({ results: [] }));
-      let compactDbIds = (trackerChildren.results || [])
-        .filter((b) => b.type === "child_database")
-        .filter((b) => {
-          const t = (b.child_database && b.child_database.title) || "";
-          if (/level\s*progress\s*control/i.test(t)) return true;
-          return !/daily|pillar|progress\s*control/i.test(t);
-        })
-        .map((b) => b.id);
+      const L = {};
+      const P = {};
+      const M = {};
+      const W = {};
 
-      if (compactDbIds.length === 0) {
-        const dbSearch = await notionFetchWithRetry("/search", token, {
-          method: "POST",
-          body: { filter: { property: "object", value: "database" }, page_size: 100 }
-        }).catch(() => ({ results: [] }));
-        compactDbIds = (dbSearch.results || [])
-          .filter((db) => {
-            const t = (db.title || []).map((x) => x.plain_text).join("");
-            if (/level\s*progress\s*control/i.test(t)) return true;
-            return !/daily|pillar|progress\s*control/i.test(t);
-          })
-          .map((db) => db.id);
+      const lvlIds = await extractChildTableLinks(ROOT_PAGE_ID, token);
+      lvlIds.slice(0, 5).forEach((id, i) => { L[i + 1] = id; });
+
+      const phaseArrays = await Promise.all(
+        [1, 2, 3, 4, 5].map((lvl) => (L[lvl] ? extractChildTableLinks(L[lvl], token) : Promise.resolve([])))
+      );
+      phaseArrays.forEach((arr, lvlIdx) => {
+        arr.slice(0, 5).forEach((id, pIdx) => {
+          P[lvlIdx * 5 + pIdx + 1] = id;
+        });
+      });
+
+      const monthArrays = await Promise.all(
+        Array.from({ length: 25 }, (_, i) => i + 1).map((phs) =>
+          P[phs] ? extractChildTableLinks(P[phs], token) : Promise.resolve([])
+        )
+      );
+      monthArrays.forEach((arr, phsIdx) => {
+        arr.slice(0, 6).forEach((id, mIdx) => {
+          M[phsIdx * 6 + mIdx + 1] = id;
+        });
+      });
+
+      for (let start = 1; start <= 150; start += 25) {
+        const batch = Array.from({ length: 25 }, (_, i) => start + i).filter((m) => m <= 150);
+        const weekArrays = await Promise.all(
+          batch.map((mon) => (M[mon] ? extractChildTableLinks(M[mon], token) : Promise.resolve([])))
+        );
+        weekArrays.forEach((arr, idx) => {
+          const monNum = batch[idx];
+          arr.slice(0, 4).forEach((id, wIdx) => {
+            W[(monNum - 1) * 4 + wIdx + 1] = id;
+          });
+        });
       }
 
-      const links = {
-        L: {},
-        P: {},
-        M: {},
-        W: {},
+      return res.status(200).json({
+        L,
+        P,
+        M,
+        W,
         D: {},
         PILLAR: {},
-        _debug: { databasesMatched: compactDbIds.length }
-      };
-      const bestScores = { L: {}, P: {}, M: {}, W: {} };
-
-      // Extract L 1..5 directly from root page links/tables
-      const rootLinks = await extractMentionLinksFromPage(ROOT_PAGE_ID, token).catch(() => []);
-      for (const rl of rootLinks) {
-        const lvl = extractNum(rl.title, /\bLevel\s*0*(\d+)\b/i);
-        if (lvl && !/archived\s*control/i.test(rl.title)) {
-          links.L[lvl] = rl.id.replace(/-/g, "");
-          bestScores.L[lvl] = 999;
+        _counts: {
+          L: Object.keys(L).length,
+          P: Object.keys(P).length,
+          M: Object.keys(M).length,
+          W: Object.keys(W).length
         }
-      }
-
-      await Promise.all(
-        compactDbIds.map(async (dbId) => {
-          let cursor = undefined;
-          let hasMore = true;
-          while (hasMore) {
-            const body = { page_size: 100 };
-            if (cursor) body.start_cursor = cursor;
-            const qRes = await notionFetchWithRetry(`/databases/${dbId}/query`, token, { method: "POST", body }).catch(() => ({ results: [] }));
-            for (const row of qRes.results || []) {
-              const title = extractTitle(row);
-              if (/archived\s*control/i.test(title)) continue;
-
-              let cleanId = row.id.replace(/-/g, "");
-              const props = row.properties || {};
-              for (const k of Object.keys(props)) {
-                const p = props[k];
-                if (p && p.type === "relation" && /^page$/i.test(k.trim()) && Array.isArray(p.relation) && p.relation[0]) {
-                  cleanId = p.relation[0].id.replace(/-/g, "");
-                  break;
-                }
-              }
-
-              const rowScore = scoreRow(row, null);
-              const wkRaw = getNumberProp(row, /^week\s*number$/i) ?? extractNum(title, /\bWeek\s*0*(\d+)\b/i);
-              const monRaw = getNumberProp(row, /^month\s*number$/i) ?? extractNum(title, /\bMonth\s*0*(\d+)\b/i);
-              const phsRaw = getNumberProp(row, /^phase\s*number$/i) ?? extractNum(title, /\bPhase\s*0*(\d+)\b/i);
-              const lvl = getNumberProp(row, /^level\s*number$/i) ?? extractNum(title, /\b(?:L|Level)\s*0*([1-5])\b/i);
-
-              const wk = wkRaw && lvl && wkRaw <= 120 ? (lvl - 1) * 120 + wkRaw : wkRaw;
-              const mon = monRaw && lvl && monRaw <= 30 ? (lvl - 1) * 30 + monRaw : monRaw;
-              const phs = phsRaw && lvl && phsRaw <= 5 ? (lvl - 1) * 5 + phsRaw : phsRaw;
-
-              if (wk && (bestScores.W[wk] === undefined || rowScore > bestScores.W[wk])) {
-                bestScores.W[wk] = rowScore;
-                links.W[wk] = cleanId;
-              } else if (mon && !wk && (bestScores.M[mon] === undefined || rowScore > bestScores.M[mon])) {
-                bestScores.M[mon] = rowScore;
-                links.M[mon] = cleanId;
-              } else if (phs && !mon && !wk && (bestScores.P[phs] === undefined || rowScore > bestScores.P[phs])) {
-                bestScores.P[phs] = rowScore;
-                links.P[phs] = cleanId;
-              } else if (lvl && !phs && !mon && !wk && (bestScores.L[lvl] === undefined || rowScore > bestScores.L[lvl])) {
-                bestScores.L[lvl] = rowScore;
-                links.L[lvl] = cleanId;
-              }
-            }
-            hasMore = Boolean(qRes.has_more && qRes.next_cursor);
-            cursor = qRes.next_cursor;
-          }
-        })
-      );
-
-      return res.status(200).json(links);
+      });
     } catch (err) {
       return res.status(500).json({ error: err.message || "Failed to build links map" });
     }
