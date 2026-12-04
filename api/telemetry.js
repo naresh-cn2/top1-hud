@@ -112,33 +112,39 @@ async function queryDatabaseCheckedOnly(db, token) {
   return all;
 }
 
+const TRACKER_DATABASES_ID = "427ac4d24184801fae2cf146348867f1";
+
 async function discoverWorkspace(token) {
-  const [dbSearch, pageSearch, rootPage] = await Promise.all([
-    notionFetchWithRetry("/search", token, {
-      method: "POST",
-      body: { filter: { value: "database", property: "object" }, page_size: 100 }
-    }),
-    notionFetchWithRetry("/search", token, {
-      method: "POST",
-      body: { filter: { value: "page", property: "object" }, page_size: 100 }
-    }),
+  const [trackerChildren, rootPage] = await Promise.all([
+    notionFetchWithRetry(`/blocks/${TRACKER_DATABASES_ID}/children?page_size=100`, token).catch(() => ({ results: [] })),
     notionFetchWithRetry(`/pages/${ROOT_PAGE_ID}`, token).catch(() => null)
   ]);
 
-  const dbMap = new Map();
-  for (const r of dbSearch.results || []) {
-    if (r.object === "database") dbMap.set(r.id, r);
+  const dbIds = [];
+  for (const b of trackerChildren.results || []) {
+    if (b.type === "child_database") dbIds.push(b.id);
   }
 
-  const pageMap = new Map();
-  if (rootPage && rootPage.id) pageMap.set(rootPage.id, rootPage);
-  for (const r of pageSearch.results || []) {
-    if (r.object === "page") pageMap.set(r.id, r);
+  // Fallback to database search only if Tracker Databases children returned none
+  const databases = [];
+  if (dbIds.length > 0) {
+    for (const id of dbIds) {
+      const db = await notionFetchWithRetry(`/databases/${id}`, token).catch(() => null);
+      if (db) databases.push(db);
+    }
+  } else {
+    const dbSearch = await notionFetchWithRetry("/search", token, {
+      method: "POST",
+      body: { filter: { value: "database", property: "object" }, page_size: 100 }
+    });
+    for (const r of dbSearch.results || []) {
+      if (r.object === "database") databases.push(r);
+    }
   }
 
   return {
-    databases: Array.from(dbMap.values()),
-    pages: Array.from(pageMap.values())
+    databases,
+    pages: rootPage && rootPage.id ? [rootPage] : []
   };
 }
 
@@ -572,7 +578,7 @@ module.exports = async function handler(req, res) {
     }
   }
 
-  res.setHeader("Cache-Control", "public, s-maxage=4, stale-while-revalidate=8");
+  res.setHeader("Cache-Control", "public, s-maxage=30, stale-while-revalidate=300");
 
   const now = Date.now();
   if (cachedPayload && now - cachedAt < CACHE_TTL_MS) {

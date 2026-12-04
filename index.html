@@ -797,13 +797,33 @@
         return "pill-locked";
       }
 
+      const LS_TELEMETRY = "top1_cached_telemetry";
+      const LS_LINKS = "top1_cached_links";
+      const LS_NAV = "top1_nav_state";
+
       let latestNav = { levels: {}, phases: {}, months: {}, weeks: {}, days: {}, pillars: [], dayPillars: {} };
       let staticLinks = { L: {}, P: {}, M: {}, W: {}, D: {}, PILLAR: {} };
+      let lastTelemetryJson = "";
+
+      function saveNavState() {
+        try {
+          localStorage.setItem(LS_NAV, JSON.stringify({
+            L: selLevel,
+            P: selPhase,
+            M: selMonth,
+            W: selWeek,
+            D: selDay,
+            followLive
+          }));
+        } catch (e) {}
+      }
+
       fetch("/notion-links.json")
         .then((r) => (r.ok ? r.json() : null))
         .then((d) => {
           if (d && d.L) {
             staticLinks = d;
+            try { localStorage.setItem(LS_LINKS, JSON.stringify(d)); } catch (e) {}
             renderNavigator();
           }
         })
@@ -813,6 +833,7 @@
       let selMonth = 1;
       let selWeek = 1;
       let selDay = 1;
+      let followLive = true;
       let lastActiveKey = "";
 
       function openNotionPage(url) {
@@ -949,6 +970,8 @@
             } else if (prefix === "D") {
               selDay = idx;
             }
+            followLive = false;
+            saveNavState();
             renderNavigator();
           });
 
@@ -1069,24 +1092,67 @@
           const activeD = data.tiers.days.activeNum || 1;
           const activeKey = `${activeL}-${activeP}-${activeM}-${activeW}-${activeD}`;
           if (activeKey !== lastActiveKey) {
+            const hadPrev = lastActiveKey !== "";
             lastActiveKey = activeKey;
-            selLevel = activeL;
-            selPhase = activeP;
-            selMonth = activeM;
-            selWeek = activeW;
-            selDay = activeD;
+            if (followLive || hadPrev) {
+              selLevel = activeL;
+              selPhase = activeP;
+              selMonth = activeM;
+              selWeek = activeW;
+              selDay = activeD;
+              followLive = true;
+              saveNavState();
+            }
           }
         }
         renderNavigator();
       }
 
+      // 0ms Instant Hydrate from localStorage
+      try {
+        const cachedLinksRaw = localStorage.getItem(LS_LINKS);
+        if (cachedLinksRaw) {
+          const parsedLinks = JSON.parse(cachedLinksRaw);
+          if (parsedLinks && parsedLinks.L) staticLinks = parsedLinks;
+        }
+        const cachedNavRaw = localStorage.getItem(LS_NAV);
+        if (cachedNavRaw) {
+          const navState = JSON.parse(cachedNavRaw);
+          if (navState && navState.L) {
+            selLevel = navState.L;
+            selPhase = navState.P || 1;
+            selMonth = navState.M || 1;
+            selWeek = navState.W || 1;
+            selDay = navState.D || 1;
+            followLive = navState.followLive !== false;
+          }
+        }
+        const cachedTelRaw = localStorage.getItem(LS_TELEMETRY);
+        if (cachedTelRaw) {
+          lastTelemetryJson = cachedTelRaw;
+          const cachedTel = JSON.parse(cachedTelRaw);
+          renderTelemetry(cachedTel);
+          document.getElementById("statusText").textContent = "CACHED • SYNCING...";
+        }
+      } catch (e) {}
+
       async function fetchTelemetry() {
         try {
           const res = await fetch("/api/telemetry", { cache: "no-store" });
           const data = await res.json();
-          renderTelemetry(data);
+          const jsonStr = JSON.stringify(data);
+          if (jsonStr !== lastTelemetryJson) {
+            lastTelemetryJson = jsonStr;
+            try { localStorage.setItem(LS_TELEMETRY, jsonStr); } catch (e) {}
+            renderTelemetry(data);
+          } else {
+            document.getElementById("statusDot").classList.add("live");
+            document.getElementById("statusText").textContent = "LIVE";
+          }
         } catch (err) {
-          document.getElementById("statusText").textContent = "SYNC ERROR";
+          if (!lastTelemetryJson) {
+            document.getElementById("statusText").textContent = "SYNC ERROR";
+          }
         }
       }
 
