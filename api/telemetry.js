@@ -504,7 +504,10 @@ module.exports = async function handler(req, res) {
       let dayId = null;
       const pillars = {};
       for (const r of results) {
-        const match = r.rows.find((row) => dayRegex.test(extractTitle(row)));
+        const match = r.rows.find((row) => {
+          const t = extractTitle(row);
+          return !/archived\s*control/i.test(t) && dayRegex.test(t);
+        });
         if (!match) continue;
         const cleanId = match.id.replace(/-/g, "");
         const pilMatch = r.dbTitle.match(/pillar\s*([1-3])/i);
@@ -541,7 +544,7 @@ module.exports = async function handler(req, res) {
         .filter((b) => b.type === "child_database")
         .filter((b) => {
           const t = (b.child_database && b.child_database.title) || "";
-          return !/daily|pillar/i.test(t);
+          return !/daily|pillar|progress\s*control/i.test(t);
         })
         .map((b) => b.id);
 
@@ -553,7 +556,7 @@ module.exports = async function handler(req, res) {
         compactDbIds = (dbSearch.results || [])
           .filter((db) => {
             const t = (db.title || []).map((x) => x.plain_text).join("");
-            return !/daily|pillar/i.test(t);
+            return !/daily|pillar|progress\s*control/i.test(t);
           })
           .map((db) => db.id);
       }
@@ -568,6 +571,15 @@ module.exports = async function handler(req, res) {
         _debug: { databasesMatched: compactDbIds.length }
       };
 
+      // Extract L 1..5 directly from root page links/tables
+      const rootLinks = await extractMentionLinksFromPage(ROOT_PAGE_ID, token).catch(() => []);
+      for (const rl of rootLinks) {
+        const lvl = extractNum(rl.title, /\bLevel\s*0*(\d+)\b/i);
+        if (lvl && !/archived\s*control/i.test(rl.title) && !links.L[lvl]) {
+          links.L[lvl] = rl.id.replace(/-/g, "");
+        }
+      }
+
       await Promise.all(
         compactDbIds.map(async (dbId) => {
           let cursor = undefined;
@@ -577,8 +589,19 @@ module.exports = async function handler(req, res) {
             if (cursor) body.start_cursor = cursor;
             const qRes = await notionFetchWithRetry(`/databases/${dbId}/query`, token, { method: "POST", body }).catch(() => ({ results: [] }));
             for (const row of qRes.results || []) {
-              const cleanId = row.id.replace(/-/g, "");
               const title = extractTitle(row);
+              if (/archived\s*control/i.test(title)) continue;
+
+              let cleanId = row.id.replace(/-/g, "");
+              const props = row.properties || {};
+              for (const k of Object.keys(props)) {
+                const p = props[k];
+                if (p && p.type === "relation" && /^page$/i.test(k.trim()) && Array.isArray(p.relation) && p.relation[0]) {
+                  cleanId = p.relation[0].id.replace(/-/g, "");
+                  break;
+                }
+              }
+
               const lvl = extractNum(title, /\bLevel\s*0*(\d+)\b/i);
               const phs = extractNum(title, /\bPhase\s*0*(\d+)\b/i);
               const mon = extractNum(title, /\bMonth\s*0*(\d+)\b/i);
