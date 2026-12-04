@@ -4,6 +4,7 @@ import path from "node:path";
 const NOTION_API = "https://api.notion.com/v1";
 const NOTION_VERSION = "2022-06-28";
 const MASTER_DB_ID = "429ac4d24184811ba21fc358ae71189c";
+const TRACKER_DATABASES_ID = "427ac4d2-4184-801f-ae2c-f146348867f1";
 const TRACKER_CONTAINER_ID = "5cfac4d2418482b2965b01fdb8e90245";
 const ROOT_PAGE_ID = "429ac4d241848177a234ef8cf061ff3f";
 
@@ -93,7 +94,7 @@ async function queryDatabaseAll(dbId) {
 
 async function main() {
   const dbIds = new Set([MASTER_DB_ID]);
-  const pageQueue = [TRACKER_CONTAINER_ID, ROOT_PAGE_ID];
+  const pageQueue = [TRACKER_DATABASES_ID, TRACKER_CONTAINER_ID, ROOT_PAGE_ID];
   const visitedPages = new Set();
 
   while (pageQueue.length > 0 && visitedPages.size < 20) {
