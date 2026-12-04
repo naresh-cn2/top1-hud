@@ -320,11 +320,26 @@ async function extractMentionLinksFromPage(pageId, token) {
 }
 
 function findExactByNumber(links, prefix, targetNum) {
-  const re = new RegExp(`\\b${prefix}\\s*0*(\\d+)\\b`, "i");
-  return links.find((l) => {
-    const m = String(l.title || "").trim().match(re);
-    return m && parseInt(m[1], 10) === Number(targetNum);
-  }) || null;
+  const shortMap = { Level: "L", Phase: "P", Month: "M", Week: "W", Day: "D" };
+  const short = shortMap[prefix];
+  const reFull = new RegExp(`\\b${prefix}\\s*0*(\\d+)\\b`, "i");
+  const reShort = short ? new RegExp(`\\b${short}0*(\\d+)\\b`, "i") : null;
+  const hit = links.find((l) => {
+    const t = String(l.title || "").trim();
+    const ms = reShort ? t.match(reShort) : null;
+    if (ms && parseInt(ms[1], 10) === Number(targetNum)) return true;
+    const mf = t.match(reFull);
+    return mf && parseInt(mf[1], 10) === Number(targetNum);
+  });
+  if (hit) return hit;
+  // Local-index fallback for Phase (1..5), Month (1..6), Week (1..4), Day (1..7)
+  const modMap = { Phase: 5, Month: 6, Week: 4, Day: 7 };
+  const mod = modMap[prefix];
+  if (mod && links.length >= mod) {
+    const localIdx = ((Number(targetNum) - 1) % mod);
+    return links[localIdx] || null;
+  }
+  return null;
 }
 
 const resolvedNodeCache = new Map();
