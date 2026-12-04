@@ -482,16 +482,23 @@ module.exports = async function handler(req, res) {
         }
       }
 
-      const dayPadded = String(dayNum).padStart(3, "0");
+      const dayVariants = Array.from(new Set([
+        `Day ${dayNum}`,
+        `Day ${String(dayNum).padStart(2, "0")}`,
+        `Day ${String(dayNum).padStart(3, "0")}`,
+        `Day ${String(dayNum).padStart(4, "0")}`
+      ]));
       const dayRegex = new RegExp(`\\bDay\\s*0*${dayNum}\\b`, "i");
 
       const results = await Promise.all(
         targetDbs.map(async (db) => {
           const dbMeta = await notionFetchWithRetry(`/databases/${db.id}`, token).catch(() => null);
           const titleProp = getTitlePropertyName(dbMeta);
-          const body = { page_size: 10 };
+          const body = { page_size: 25 };
           if (titleProp) {
-            body.filter = { property: titleProp, title: { contains: dayPadded } };
+            body.filter = {
+              or: dayVariants.map((v) => ({ property: titleProp, title: { contains: v } }))
+            };
           }
           const qRes = await notionFetchWithRetry(`/databases/${db.id}/query`, token, {
             method: "POST",
@@ -515,6 +522,16 @@ module.exports = async function handler(req, res) {
           pillars[pilMatch[1]] = cleanId;
         } else if (/daily/i.test(r.dbTitle)) {
           dayId = cleanId;
+        }
+      }
+
+      if (dayId && (!pillars["1"] || !pillars["2"] || !pillars["3"])) {
+        const dayChildLinks = await extractMentionLinksFromPage(dayId, token).catch(() => []);
+        for (const pNum of [1, 2, 3]) {
+          if (!pillars[String(pNum)]) {
+            const pMatch = findExactByNumber(dayChildLinks, "Pillar", pNum);
+            if (pMatch && pMatch.id) pillars[String(pNum)] = pMatch.id.replace(/-/g, "");
+          }
         }
       }
 
@@ -602,15 +619,15 @@ module.exports = async function handler(req, res) {
                 }
               }
 
-              const lvl = extractNum(title, /\bLevel\s*0*(\d+)\b/i);
-              const phs = extractNum(title, /\bPhase\s*0*(\d+)\b/i);
-              const mon = extractNum(title, /\bMonth\s*0*(\d+)\b/i);
               const wk = extractNum(title, /\bWeek\s*0*(\d+)\b/i);
+              const mon = extractNum(title, /\bMonth\s*0*(\d+)\b/i);
+              const phs = extractNum(title, /\bPhase\s*0*(\d+)\b/i);
+              const lvl = extractNum(title, /\bLevel\s*0*(\d+)\b/i);
 
-              if (lvl && !links.L[lvl]) links.L[lvl] = cleanId;
-              else if (phs && !links.P[phs]) links.P[phs] = cleanId;
+              if (wk && !links.W[wk]) links.W[wk] = cleanId;
               else if (mon && !links.M[mon]) links.M[mon] = cleanId;
-              else if (wk && !links.W[wk]) links.W[wk] = cleanId;
+              else if (phs && !links.P[phs]) links.P[phs] = cleanId;
+              else if (lvl && !links.L[lvl]) links.L[lvl] = cleanId;
             }
             hasMore = Boolean(qRes.has_more && qRes.next_cursor);
             cursor = qRes.next_cursor;
