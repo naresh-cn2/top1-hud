@@ -4,6 +4,7 @@ import path from "node:path";
 const NOTION_API = "https://api.notion.com/v1";
 const NOTION_VERSION = "2022-06-28";
 const MASTER_DB_ID = "429ac4d24184811ba21fc358ae71189c";
+const TRACKER_CONTAINER_ID = "5cfac4d2418482b2965b01fdb8e90245";
 const ROOT_PAGE_ID = "429ac4d241848177a234ef8cf061ff3f";
 
 function loadEnv() {
@@ -92,14 +93,19 @@ async function queryDatabaseAll(dbId) {
 
 async function main() {
   const dbIds = new Set([MASTER_DB_ID]);
+  const pageQueue = [TRACKER_CONTAINER_ID, ROOT_PAGE_ID];
+  const visitedPages = new Set();
 
-  const masterDb = await notionFetch(`/databases/${MASTER_DB_ID}`).catch(() => null);
-  const parentId = masterDb && masterDb.parent && masterDb.parent.page_id ? masterDb.parent.page_id : ROOT_PAGE_ID;
-
-  for (const pid of new Set([parentId, ROOT_PAGE_ID])) {
+  while (pageQueue.length > 0 && visitedPages.size < 20) {
+    const pid = pageQueue.shift();
+    if (visitedPages.has(pid)) continue;
+    visitedPages.add(pid);
     const children = await notionFetch(`/blocks/${pid}/children?page_size=100`).catch(() => ({ results: [] }));
     for (const b of children.results || []) {
       if (b.type === "child_database") dbIds.add(b.id);
+      else if (b.type === "child_page" && /tracker|database|control|level/i.test(b.child_page.title || "")) {
+        pageQueue.push(b.id);
+      }
     }
   }
 
