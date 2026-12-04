@@ -503,8 +503,7 @@ async function extractChildTableLinks(pageId, token) {
 
   const tRes = await notionFetchWithRetry(`/blocks/${tableBlock.id}/children?page_size=100`, token).catch(() => ({ results: [] }));
   const rows = tRes.results || [];
-  const hasHeader = tableBlock.table && tableBlock.table.has_column_header;
-  const dataRows = hasHeader ? rows.slice(1) : rows;
+  const dataRows = rows.slice(1);
 
   const ids = [];
   for (const row of dataRows) {
