@@ -348,20 +348,70 @@ async function resolveByTableChain(openTier, idx, pillarNum, token) {
   const cacheKey = openTier === "PILLAR" ? `PILLAR:${idx}:${pillarNum}` : `${openTier}:${idx}`;
   if (resolvedNodeCache.has(cacheKey)) return resolvedNodeCache.get(cacheKey);
 
-  // Fast 1-call direct database lookup for P, M, W, D
+  // Fast 1-call direct database lookup for L, P, M, W, D, and PILLAR
+  const lvlIndex = Math.ceil(idx / (openTier === "W" ? 120 : 840)) - 1;
   const fastDbMap = {
-    P: { db: "41aac4d2418481bb80b3cf3f8ceb58d1", prop: "Phase", prefix: `P${String(idx).padStart(2, "0")}` },
-    M: { db: "41aac4d2418481d3a55af4e58ceab9df", prop: "Month", prefix: `M${String(idx).padStart(3, "0")}` },
-    W: { db: "41aac4d241848147ad9fc5a2149b24e5", prop: "Week", prefix: `W${String(idx).padStart(3, "0")}` },
-    D: { db: "41aac4d2418481af99b4fb825ea0fb65", prop: "Day", prefix: `D${String(idx).padStart(4, "0")}` }
+    L: { db: "427ac4d2418481fab0eef2f73f7363d4", prop: "Control", prefix: `Level ${idx}`, localPrefix: null, pick: 0, preferNonArchived: true },
+    P: { db: "41aac4d2418481bb80b3cf3f8ceb58d1", prop: "Phase", prefix: `P${String(idx).padStart(2, "0")}`, localPrefix: null, pick: 0 },
+    M: { db: "41aac4d2418481d3a55af4e58ceab9df", prop: "Month", prefix: `M${String(idx).padStart(3, "0")}`, localPrefix: null, pick: 0 },
+    W: { db: "41aac4d241848147ad9fc5a2149b24e5", prop: "Week", prefix: `W${String(idx).padStart(3, "0")}`, localPrefix: `W${String(((idx - 1) % 120) + 1).padStart(3, "0")}`, pick: lvlIndex },
+    D: { db: "41aac4d2418481af99b4fb825ea0fb65", prop: "Day", prefix: `D${String(idx).padStart(4, "0")}`, localPrefix: `D${String(((idx - 1) % 840) + 1).padStart(4, "0")}`, pick: lvlIndex }
   };
+  if (openTier === "PILLAR") {
+    const pDbs = {
+      1: { db: "41aac4d2418481fc8bb9c94ce8f0c6dc", prop: "Pillar 1 Day" },
+      2: { db: "41aac4d2418481dba6d9e6a4eca04452", prop: "Pillar 2 Day" },
+      3: { db: "41aac4d241848165b216dae24b488964", prop: "Pillar 3 Day" }
+    };
+    const pCfg = pDbs[pillarNum] || pDbs[1];
+    const gPref = `D${String(idx).padStart(4, "0")}`;
+    const lPref = `D${String(((idx - 1) % 840) + 1).padStart(4, "0")}`;
+    let qRes = await notionFetchWithRetry(`/databases/${pCfg.db}/query`, token, {
+      method: "POST",
+      body: { page_size: 5, filter: { property: pCfg.prop, title: { contains: gPref } } }
+    }).catch(() => ({ results: [] }));
+    let hit = (qRes.results || [])[0];
+    if (!hit) {
+      qRes = await notionFetchWithRetry(`/databases/${pCfg.db}/query`, token, {
+        method: "POST",
+        body: { page_size: 10, filter: { property: pCfg.prop, title: { contains: lPref } } }
+      }).catch(() => ({ results: [] }));
+      let list = qRes.results || [];
+      if (!list.length) {
+        const dayFallback = `Day ${String(((idx - 1) % 840) + 1).padStart(3, "0")}`;
+        qRes = await notionFetchWithRetry(`/databases/${pCfg.db}/query`, token, {
+          method: "POST",
+          body: { page_size: 10, filter: { property: pCfg.prop, title: { contains: dayFallback } } }
+        }).catch(() => ({ results: [] }));
+        list = qRes.results || [];
+      }
+      hit = list[lvlIndex] || list[0];
+    }
+    if (hit) {
+      const result = { id: hit.id, title: extractTitle(hit), url: `https://www.notion.so/${hit.id.replace(/-/g, "")}` };
+      resolvedNodeCache.set(cacheKey, result);
+      return result;
+    }
+  }
   if (fastDbMap[openTier]) {
     const cfg = fastDbMap[openTier];
-    const qRes = await notionFetchWithRetry(`/databases/${cfg.db}/query`, token, {
+    let qRes = await notionFetchWithRetry(`/databases/${cfg.db}/query`, token, {
       method: "POST",
-      body: { page_size: 1, filter: { property: cfg.prop, title: { contains: cfg.prefix } } }
+      body: { page_size: 10, filter: { property: cfg.prop, title: { contains: cfg.prefix } } }
     }).catch(() => ({ results: [] }));
-    const hit = (qRes.results || [])[0];
+    let list = qRes.results || [];
+    if (cfg.preferNonArchived && list.length > 1) {
+      list = list.filter((r) => !/archived/i.test(extractTitle(r))).concat(list.filter((r) => /archived/i.test(extractTitle(r))));
+    }
+    let hit = list[0];
+    if (!hit && cfg.localPrefix) {
+      qRes = await notionFetchWithRetry(`/databases/${cfg.db}/query`, token, {
+        method: "POST",
+        body: { page_size: 10, filter: { property: cfg.prop, title: { contains: cfg.localPrefix } } }
+      }).catch(() => ({ results: [] }));
+      const lList = qRes.results || [];
+      hit = lList[cfg.pick] || lList[0];
+    }
     if (hit) {
       const result = { id: hit.id, title: extractTitle(hit), url: `https://www.notion.so/${hit.id.replace(/-/g, "")}` };
       resolvedNodeCache.set(cacheKey, result);
