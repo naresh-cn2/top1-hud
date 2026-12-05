@@ -348,6 +348,27 @@ async function resolveByTableChain(openTier, idx, pillarNum, token) {
   const cacheKey = openTier === "PILLAR" ? `PILLAR:${idx}:${pillarNum}` : `${openTier}:${idx}`;
   if (resolvedNodeCache.has(cacheKey)) return resolvedNodeCache.get(cacheKey);
 
+  // Fast 1-call direct database lookup for P, M, W, D
+  const fastDbMap = {
+    P: { db: "41aac4d2418481bb80b3cf3f8ceb58d1", prop: "Phase", prefix: `P${String(idx).padStart(2, "0")}` },
+    M: { db: "41aac4d2418481d3a55af4e58ceab9df", prop: "Month", prefix: `M${String(idx).padStart(3, "0")}` },
+    W: { db: "41aac4d241848147ad9fc5a2149b24e5", prop: "Week", prefix: `W${String(idx).padStart(3, "0")}` },
+    D: { db: "41aac4d2418481af99b4fb825ea0fb65", prop: "Day", prefix: `D${String(idx).padStart(4, "0")}` }
+  };
+  if (fastDbMap[openTier]) {
+    const cfg = fastDbMap[openTier];
+    const qRes = await notionFetchWithRetry(`/databases/${cfg.db}/query`, token, {
+      method: "POST",
+      body: { page_size: 1, filter: { property: cfg.prop, title: { contains: cfg.prefix } } }
+    }).catch(() => ({ results: [] }));
+    const hit = (qRes.results || [])[0];
+    if (hit) {
+      const result = { id: hit.id, title: extractTitle(hit), url: `https://www.notion.so/${hit.id.replace(/-/g, "")}` };
+      resolvedNodeCache.set(cacheKey, result);
+      return result;
+    }
+  }
+
   const rootLinks = await extractMentionLinksFromPage(ROOT_PAGE_ID, token);
   const lvlNum =
     openTier === "L" ? idx :
