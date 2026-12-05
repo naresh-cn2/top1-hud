@@ -869,11 +869,22 @@
       let selDay = 1;
       let followLive = true;
       let lastActiveKey = "";
+      let lastOpenedAt = 0;
+      let isOpeningNotionTab = false;
 
       function openNotionPage(url) {
         if (!url || !url.startsWith("https://www.notion.so/") || url.includes("429ac4d241848177a234ef8cf061ff3f")) {
           return;
         }
+        const now = Date.now();
+        if (isOpeningNotionTab || now - lastOpenedAt < 1000) {
+          return;
+        }
+        isOpeningNotionTab = true;
+        lastOpenedAt = now;
+        setTimeout(() => {
+          isOpeningNotionTab = false;
+        }, 800);
         const win = window.open(url, "_blank", "noopener");
         if (!win) {
           const a = document.createElement("a");
@@ -1027,9 +1038,11 @@
         navRowsEl.querySelectorAll(".nav-pill[data-pillar-url]").forEach((btn) => {
           btn.addEventListener("click", (e) => {
             e.preventDefault();
+            e.stopPropagation();
           });
           btn.addEventListener("dblclick", async (e) => {
             e.preventDefault();
+            e.stopPropagation();
             const pIdx = btn.dataset.index || "1";
             const dIdx = parseInt(btn.dataset.day || String(selDay), 10);
             let targetUrl = btn.getAttribute("href");
