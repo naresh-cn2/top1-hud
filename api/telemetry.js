@@ -332,8 +332,8 @@ function findExactByNumber(links, prefix, targetNum) {
     return mf && parseInt(mf[1], 10) === Number(targetNum);
   });
   if (hit) return hit;
-  // Local-index fallback for Phase (1..5), Month (1..6), Week (1..4), Day (1..7)
-  const modMap = { Phase: 5, Month: 6, Week: 4, Day: 7 };
+  // Local-index fallback for Phase (1..5), Month (1..6), Week (1..4), Day (1..7), Pillar (1..3)
+  const modMap = { Phase: 5, Month: 6, Week: 4, Day: 7, Pillar: 3 };
   const mod = modMap[prefix];
   if (mod && links.length >= mod) {
     const localIdx = ((Number(targetNum) - 1) % mod);
